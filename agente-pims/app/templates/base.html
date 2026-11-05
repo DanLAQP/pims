@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% if refrescar %}<meta http-equiv="refresh" content="6">{% endif %}
+  <title>{% block titulo %}Remedia · Acciones correctivas PIMS{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head>
+<body>
+<header class="barra">
+  <a class="marca" href="{{ url_for('web.inicio') }}">Remedia <small>Acciones correctivas PIMS · ISO/IEC 27701 · Ley 29733</small></a>
+  {% if session.usuario %}
+  <nav>
+    <a href="{{ url_for('web.inicio') }}">Organizaciones</a>
+    <a href="{{ url_for('web.controles') }}">Matriz de controles</a>
+    <form method="post" action="{{ url_for('web.logout') }}" class="en-linea">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <button class="enlace">Salir</button>
+    </form>
+  </nav>
+  {% endif %}
+</header>
+<main>
+  {% with mensajes = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in mensajes %}<div class="aviso {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block contenido %}{% endblock %}
+</main>
+<footer>Propuesta técnica orientativa; no constituye asesoría legal vinculante.</footer>
+</body>
+</html>

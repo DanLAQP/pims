@@ -1,0 +1,766 @@
+<title>Remedia · Acciones correctivas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: banda de cadena Priva → Remedia, luego entrada, tablero de indicadores, cronograma tipo Gantt y lista de planes con detalle. */
+:root {
+  --bg: #f3f5f3; --surface: #ffffff; --surface-2: #e8ece9; --line: #d3dad5;
+  --fg: #17221d; --muted: #5a6a62; --accent: #2f6b5b; --accent-soft: #d9ebe4; --on-accent: #ffffff;
+  --alto: #b4342b; --alto-soft: #f6dcd9; --medio: #a8670a; --medio-soft: #f6e8cf; --bajo: #2f7a3e; --bajo-soft: #dcefe0;
+  --info: #2c5d8f; --info-soft: #dce7f3;
+  --f-display: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111815; --surface: #18211d; --surface-2: #202b26; --line: #2f3c36;
+  --fg: #e4ece7; --muted: #94a69c; --accent: #6fbfa5; --accent-soft: #1f3a31; --on-accent: #0e1512;
+  --alto: #ec7d72; --alto-soft: #3d201d; --medio: #e0a548; --medio-soft: #3a2c14; --bajo: #79c58a; --bajo-soft: #1c3322;
+  --info: #84b1e0; --info-soft: #1b2b3d; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111815; --surface: #18211d; --surface-2: #202b26; --line: #2f3c36;
+  --fg: #e4ece7; --muted: #94a69c; --accent: #6fbfa5; --accent-soft: #1f3a31; --on-accent: #0e1512;
+  --alto: #ec7d72; --alto-soft: #3d201d; --medio: #e0a548; --medio-soft: #3a2c14; --bajo: #79c58a; --bajo-soft: #1c3322;
+  --info: #84b1e0; --info-soft: #1b2b3d; color-scheme: dark }
+
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--f-body) }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 24px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0 }
+h1 { font-size: clamp(28px, 4.5vw, 40px); font-weight: 800; letter-spacing: -0.02em }
+h2 { font-size: 20px; font-weight: 700 }
+h3 { font-size: 16px; font-weight: 700 }
+p { margin: 0 }
+.eyebrow { font: 500 11px/1.2 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted) }
+.muted { color: var(--muted) }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums }
+button, select, input, textarea { font: inherit; color: inherit }
+button { cursor: pointer }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+/* Cabecera */
+header.top { display: grid; gap: 14px }
+.lead { max-width: 68ch; color: var(--muted) }
+.chain { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: stretch }
+.chain .node { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 4px; min-width: 0 }
+.chain .node.me { border-color: var(--accent); background: var(--accent-soft) }
+.chain .arrow { align-self: center; font: 500 13px var(--f-mono); color: var(--muted); text-align: center }
+.chain .big { font: 700 22px var(--f-display) }
+@media (max-width: 640px) { .chain { grid-template-columns: 1fr } .chain .arrow { transform: rotate(90deg) } }
+
+/* Secciones */
+section.block { display: grid; gap: 14px }
+.block-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 10px }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0 }
+
+/* Entrada */
+.input-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 14px }
+@media (max-width: 860px) { .input-grid { grid-template-columns: 1fr } }
+label.field { display: grid; gap: 6px; font-size: 13px; font-weight: 600 }
+label.field span.hint { font-weight: 400; color: var(--muted) }
+textarea, input[type=date], select { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 100% }
+textarea { resize: vertical; font: 12.5px/1.5 var(--f-mono) }
+#gapsIn { min-height: 260px }
+#ctxIn { min-height: 120px }
+.side { display: grid; gap: 14px; align-content: start }
+.parsed { display: flex; flex-wrap: wrap; gap: 6px }
+.actions-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 9px 14px; font-weight: 600 }
+.btn:hover { border-color: var(--accent) }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent) }
+.btn.primary:hover { filter: brightness(1.08) }
+.btn:disabled { opacity: .55; cursor: not-allowed }
+.status { font-size: 13px; color: var(--muted) }
+.status.err { color: var(--alto) }
+.source { display: inline-flex; gap: 8px; align-items: center; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted) }
+.source b { color: var(--fg); font-weight: 600 }
+
+/* Chips */
+.chip { display: inline-flex; align-items: center; gap: 4px; font: 500 11.5px/1 var(--f-mono); padding: 4px 7px; border-radius: 5px; background: var(--surface-2); white-space: nowrap }
+.chip.alto { background: var(--alto-soft); color: var(--alto) }
+.chip.medio { background: var(--medio-soft); color: var(--medio) }
+.chip.bajo { background: var(--bajo-soft); color: var(--bajo) }
+.chip.cont { background: var(--info-soft); color: var(--info) }
+
+/* KPIs */
+.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px }
+@media (max-width: 980px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
+@media (max-width: 520px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 4px; align-content: start }
+.kpi .v { font: 700 28px/1.1 var(--f-display); font-variant-numeric: tabular-nums }
+.kpi .l { font-size: 12.5px; color: var(--muted) }
+.kpi .meter { height: 5px; border-radius: 3px; background: var(--surface-2); overflow: hidden; margin-top: 6px }
+.kpi .meter i { display: block; height: 100%; background: var(--accent) }
+.kpi.warn .v { color: var(--alto) }
+
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
+@media (max-width: 860px) { .two { grid-template-columns: 1fr } }
+.bars { display: grid; gap: 9px }
+.bar-row { display: grid; grid-template-columns: 130px 1fr 28px; gap: 10px; align-items: center; font-size: 13px }
+.bar-row .track { height: 14px; background: var(--surface-2); border-radius: 3px; overflow: hidden }
+.bar-row .track i { display: block; height: 100%; background: var(--accent); border-radius: 3px }
+.bar-row .n { text-align: right; font-family: var(--f-mono) }
+
+/* Gantt */
+.gantt-scroll { overflow-x: auto }
+.gantt { min-width: 720px; display: grid; gap: 4px; font-size: 12.5px }
+.g-row { display: grid; grid-template-columns: 210px 1fr; gap: 10px; align-items: center }
+.g-row .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer }
+.g-row .name:hover { color: var(--accent) }
+.g-track { position: relative; height: 22px; background-image: linear-gradient(to right, var(--line) 1px, transparent 1px); background-size: var(--tick) 100% }
+.g-bar { position: absolute; top: 4px; height: 14px; border-radius: 3px; left: 0 }
+.g-bar.alto { background: var(--alto) } .g-bar.medio { background: var(--medio) } .g-bar.bajo { background: var(--bajo) }
+.g-cont { position: absolute; top: 2px; width: 4px; height: 18px; background: var(--info); border-radius: 2px }
+.g-ver { position: absolute; top: 5px; width: 12px; height: 12px; transform: translateX(-6px) rotate(45deg); border: 2px solid var(--accent); background: var(--surface) }
+.g-ver.ok { background: var(--accent) }
+.g-axis { position: relative; height: 18px; font: 11px var(--f-mono); color: var(--muted) }
+.g-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap }
+.g-axis span:first-child { transform: none }
+.g-today { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--fg); opacity: .5 }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted) }
+.legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 5px }
+
+/* Tabla de planes */
+.table-scroll { overflow-x: auto }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px }
+th { text-align: left; font: 500 11px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap }
+td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top }
+tr.plan-row { cursor: pointer }
+tr.plan-row:hover td { background: var(--surface-2) }
+tr.plan-row.sel td { background: var(--accent-soft) }
+td .t { font-weight: 600 }
+td select { padding: 5px 8px; font-size: 12.5px; width: auto }
+.filters { display: flex; flex-wrap: wrap; gap: 8px }
+.filters select { width: auto; padding: 7px 10px; font-size: 13px }
+
+/* Detalle */
+.detail { display: grid; gap: 16px }
+.detail-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between }
+.dgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px }
+@media (max-width: 860px) { .dgrid { grid-template-columns: 1fr } }
+.dbox { display: grid; gap: 8px; align-content: start; min-width: 0 }
+.whys { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; counter-reset: w }
+.whys li { counter-increment: w; display: grid; grid-template-columns: 28px 1fr; gap: 8px; font-size: 13.5px }
+.whys li::before { content: "¿" counter(w) "?"; font: 500 11px/1.9 var(--f-mono); color: var(--muted) }
+.root { border-left: 3px solid var(--accent); padding: 8px 12px; background: var(--accent-soft); border-radius: 0 6px 6px 0; font-size: 14px }
+.acts { display: grid; gap: 8px }
+.act { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; font-size: 13.5px }
+.act .meta { grid-column: 1 / -1; font-size: 12px; color: var(--muted) }
+ul.ev { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 13.5px }
+.kv { display: grid; grid-template-columns: 90px 1fr; gap: 4px 10px; font-size: 13.5px }
+.kv dt { color: var(--muted); font-size: 12.5px }
+.kv dd { margin: 0 }
+.empty { padding: 28px; text-align: center; color: var(--muted) }
+.note { font-size: 12.5px; color: var(--muted); max-width: 90ch }
+.out { white-space: pre-wrap; font: 12px/1.5 var(--f-mono); max-height: 160px; overflow: auto; background: var(--bg); border-radius: 8px; padding: 10px; border: 1px solid var(--line) }
+@media (prefers-reduced-motion: no-preference) { .kpi .meter i, .bar-row .track i { transition: width .4s ease } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">Skill acciones-correctivas · ISO/IEC 27001 cl. 10.2 · ISO/IEC 27701 · Ley N.° 29733</div>
+    <h1>Remedia</h1>
+    <p class="lead">Toma las brechas que encontró Priva y las convierte en planes de acción correctiva: contención, causa raíz con 5 porqués, acciones con responsable y plazo, evidencia de cierre y verificación de eficacia.</p>
+    <div class="chain" aria-label="Cadena de agentes">
+      <div class="node">
+        <span class="eyebrow">Paso 1 · Priva · evaluacion-pims</span>
+        <span class="big">Diagnóstico</span>
+        <span class="muted" id="chainIn">NovaSalud: índice 12,1 % (rojo) · 25 brechas agrupadas</span>
+      </div>
+      <div class="arrow">brechas NC y P →</div>
+      <div class="node me">
+        <span class="eyebrow">Paso 2 · Remedia · acciones-correctivas</span>
+        <span class="big">Corrección</span>
+        <span class="muted" id="chainOut">—</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="block" aria-labelledby="h-in">
+    <div class="block-head">
+      <div><div class="eyebrow">Entrada A1–A4</div><h2 id="h-in">Brechas del informe de Priva</h2></div>
+      <span class="source" id="sourceTag"></span>
+    </div>
+    <div class="input-grid">
+      <div class="panel" style="display:grid;gap:10px">
+        <label class="field" for="gapsIn">Tabla de brechas <span class="hint">Una brecha por línea: ID | controles | brecha | riesgo | recomendación | responsable. Puedes pegar la sección 5 de un informe de Priva.</span></label>
+        <textarea id="gapsIn" spellcheck="false"></textarea>
+        <div class="parsed" id="parsed"></div>
+      </div>
+      <div class="side">
+        <div class="panel" style="display:grid;gap:12px">
+          <label class="field" for="ctxIn">Organización y roles disponibles</label>
+          <textarea id="ctxIn" spellcheck="false"></textarea>
+          <label class="field" for="startIn">Fecha de inicio del plan</label>
+          <input type="date" id="startIn">
+        </div>
+        <div class="panel" style="display:grid;gap:10px">
+          <div class="actions-row">
+            <button class="btn primary" id="runBtn" type="button">Ejecutar skill con Claude</button>
+            <button class="btn" id="stopBtn" type="button" hidden>Detener</button>
+            <button class="btn" id="resetBtn" type="button">Cargar ejemplo NovaSalud</button>
+          </div>
+          <p class="status" id="runStatus">El ejemplo precargado ya muestra el resultado. Ejecuta el skill para generarlo de nuevo con Claude, en lotes de 5 brechas.</p>
+          <div class="out" id="liveOut" hidden></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-kpi">
+    <div class="block-head">
+      <div><div class="eyebrow">Tablero de seguimiento</div><h2 id="h-kpi">Indicadores del plan</h2></div>
+      <span class="note">Avance, eficacia y vencidas se calculan con el estado que marques en cada plan (se guarda en este navegador).</span>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="two">
+      <div class="panel" style="display:grid;gap:12px">
+        <h3>Causa raíz por categoría</h3>
+        <div class="bars" id="causeBars"></div>
+      </div>
+      <div class="panel" style="display:grid;gap:12px">
+        <h3>Carga por responsable</h3>
+        <div class="bars" id="ownerBars"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-gantt">
+    <div class="block-head">
+      <div><div class="eyebrow">Cronograma</div><h2 id="h-gantt">Plazos de cierre y verificación</h2></div>
+      <div class="legend">
+        <span><i style="background:var(--alto)"></i>Riesgo alto</span>
+        <span><i style="background:var(--medio)"></i>Riesgo medio</span>
+        <span><i style="background:var(--info)"></i>Contención ≤ 7 días</span>
+        <span><i style="background:var(--surface);border:2px solid var(--accent)"></i>Verificación de eficacia</span>
+      </div>
+    </div>
+    <div class="panel gantt-scroll"><div class="gantt" id="gantt"></div></div>
+  </section>
+
+  <section class="block" aria-labelledby="h-plans">
+    <div class="block-head">
+      <div><div class="eyebrow">Planes AC</div><h2 id="h-plans">Planes de acción correctiva</h2></div>
+      <div class="filters">
+        <select id="fRisk" aria-label="Filtrar por riesgo"><option value="">Todo riesgo</option><option>Alto</option><option>Medio</option><option>Bajo</option></select>
+        <select id="fCat" aria-label="Filtrar por causa"><option value="">Toda causa</option></select>
+        <select id="fState" aria-label="Filtrar por estado"><option value="">Todo estado</option></select>
+        <button class="btn" id="copyBtn" type="button">Copiar plan (Markdown)</button>
+        <button class="btn" id="dlBtn" type="button" hidden>Descargar .md</button>
+      </div>
+    </div>
+    <div class="panel table-scroll">
+      <table>
+        <thead><tr><th>Plan</th><th>Brechas</th><th>Riesgo</th><th>Causa raíz</th><th>Responsable</th><th>Cierre</th><th>Estado</th></tr></thead>
+        <tbody id="planRows"></tbody>
+      </table>
+    </div>
+    <div class="panel detail" id="detail"></div>
+    <p class="note">Este plan es una propuesta técnica orientativa y no constituye asesoría legal vinculante. Los artículos y plazos del Reglamento (D.S. N.° 016-2024-JUS) deben verificarse en el texto oficial vigente. NovaSalud es una empresa ficticia.</p>
+  </section>
+</div>
+
+<script>
+const ESTADOS = ["Abierta", "En curso", "Cerrada", "Eficaz", "No eficaz"];
+const CATS = ["Gobierno", "Procedimiento", "Personas", "Tecnología", "Proveedores", "Documentación"];
+
+const EJEMPLO_BRECHAS = `B1 | L1, M1 | Cámara en el vestidor del laboratorio (T6) | Alto | Retirar o reorientar la cámara; suprimir grabaciones; revisar ubicación de las 40 cámaras | Gerencia general + Seguridad + Oficial de datos
+B2 | R1 | MediCloud sin contrato de encargo; nómina con solo confidencialidad general (T1, T4) | Alto | Adendas de encargo con el contenido del Art. 30 | Legal + Compras + Oficial de datos
+B3 | R2 | HC alojadas en EE. UU. sin análisis ni garantías (T1) | Alto | Documentar análisis de nivel de protección y garantías; informar el flujo | Oficial de datos + Legal + TI
+B4 | S1 | 25 personas de admisión acceden a la HC completa (T1) | Alto | Perfiles por rol, matriz de accesos y revisión trimestral | TI + Dirección médica
+B5 | M4, S2 | Exportaciones de pacientes en laptops sin cifrar (T1) | Alto | Cifrar laptops; prohibir exportaciones no autorizadas | TI
+B6 | L2, L3 | Consentimiento premarcado y agrupado; marketing a toda la base (T2, T3) | Alto | Separar consentimiento de promociones con casilla desmarcada; registrar | Marketing + TI web + Oficial de datos
+B7 | M1 | Formulario de citas pide estado civil, ocupación e ingresos (T2) | Alto | Reducir el formulario; eliminar datos excesivos | TI web + Oficial de datos
+B8 | G6 | Incidente de marzo de 2026 no notificado; sin procedimiento | Alto | Procedimiento de incidentes con registro y notificación | Oficial de datos + TI + Legal
+B9 | G2 | Sin oficial de datos personales | Alto | Designar formalmente al oficial de datos | Gerencia general
+B10 | G4 | Banco "Trabajadores" no inscrito; Postulantes y Videovigilancia sin dato | Alto | Inscribir bancos; actualizar inscripción de Pacientes | Oficial de datos
+B11 | G7 | Sin EIPD para tratamientos de alto riesgo | Alto | EIPD de T1 y T6 | Oficial de datos + TI
+B12 | G8 | Configuraciones por defecto contrarias a la privacidad | Alto | Checklist de privacidad por diseño en cambios y compras | TI + Oficial de datos
+B13 | D1, D2 | Sin procedimiento ARCO (4 de 12 sin respuesta en 2025); sin baja en WhatsApp | Alto | Procedimiento ARCO; baja en WhatsApp; responder pendientes | Oficial de datos + Atención al cliente + Marketing
+B14 | L4 | Política de privacidad genérica de 2019; carteles solo en la entrada | Alto | Actualizar aviso Art. 18; carteles en todas las zonas | Oficial de datos + Comunicaciones
+B15 | M3 | Sin plazos de conservación; CV desde 2018 | Alto | Política de conservación; depurar CV con acta | Oficial de datos + RR. HH.
+B16 | S3 | Confidencialidad incompleta con terceros y personal | Alto | Cláusulas de confidencialidad en contratos | RR. HH. + Legal
+B17 | S2, S4 | Cifrado en tránsito, logs y medidas físicas sin evidencia | Alto | Documentar cifrado, logs con revisión y medidas físicas | TI
+B18 | R3 | Sin registro de transferencias | Alto | Registro de transferencias y comunicaciones | Oficial de datos
+B19 | L3 | No se sabe cómo se obtiene el consentimiento escrito para datos de salud (T1, T4) | Alto | Confirmar base de legitimación; consentimiento escrito si se requiere | Dirección médica + RR. HH. + Oficial de datos
+B20 | G3 | Sin inventario de tratamientos | Medio | Formalizar registro de tratamientos | Oficial de datos
+B21 | G1 | Sin política interna aprobada | Medio | Aprobar y difundir política interna | Gerencia general + Oficial de datos
+B22 | G5 | Capacitación limitada a la inducción | Medio | Plan anual de capacitación por rol | RR. HH. + Oficial de datos
+B23 | D4 | Sin comunicación de rectificaciones a terceros | Medio | Incluirlo en procedimiento ARCO y contratos | Oficial de datos
+B24 | M2 | Sin procedimiento de actualización de datos | Medio | Verificar datos en cada atención; depurar base de marketing | Admisión + Marketing
+B25 | D3 | Posible perfilado o filtrado automatizado (T3, T5) | Medio | Confirmar si existe; intervención humana | Marketing + RR. HH.`;
+
+const EJEMPLO_CONTEXTO = `NovaSalud Clínicas S.A.C. (ficticia), salud privada en Lima: 3 sedes, 180 trabajadores, ~25 000 pacientes. Responsable/titular de los bancos Pacientes, Trabajadores y Postulantes. Informe de Priva del 2/10/2026: índice 12,1 %, confianza Baja.
+Roles disponibles: Gerencia general, Oficial de datos (por designar), TI, TI web, Legal, Compras, RR. HH., Marketing, Dirección médica, Seguridad, Atención al cliente, Comunicaciones, Admisión.`;
+
+// Resultado de ejemplo elaborado siguiendo el skill acciones-correctivas sobre las 25 brechas de NovaSalud.
+const EJEMPLO_PLANES = [
+ {brechas:["B1"],controles:["L1","M1"],titulo:"Retirar la cámara del vestidor y aplicar proporcionalidad a la videovigilancia",riesgo:"Alto",
+  contencion:{accion:"Desconectar la cámara del vestidor y bloquear el acceso a sus grabaciones",responsable:"Seguridad"},
+  causa_categoria:"Procedimiento",porques:["¿Por qué hay una cámara en el vestidor? Se instaló para cubrir todo el laboratorio.","¿Por qué nadie la objetó? El proveedor de seguridad eligió las ubicaciones.","¿Por qué decidió el proveedor? No existe un criterio interno de proporcionalidad para ubicar cámaras."],
+  causa_raiz:"No hay un procedimiento de videovigilancia que evalúe la proporcionalidad antes de instalar una cámara.",
+  acciones:[{accion:"Suprimir las grabaciones del vestidor y levantar acta",responsable:"Seguridad",dias:7},{accion:"Aprobar procedimiento de videovigilancia con criterios de ubicación, carteles y conservación",responsable:"Oficial de datos",dias:45},{accion:"Revisar las 40 cámaras y reubicar las observadas",responsable:"Seguridad",dias:60}],
+  responsable:"Gerencia general",dias_cierre:60,evidencia:["Acta de retiro y supresión de grabaciones","Procedimiento de videovigilancia aprobado","Inventario de cámaras con justificación por ubicación"],
+  verificacion:{indicador:"Cámaras en zonas íntimas / cámaras con justificación documentada",meta:"0 en zonas íntimas · 100 % justificadas",metodo:"Inspección física en las 3 sedes",dias_despues:30},
+  ref_iso:"A.7.2.1, A.7.4.1",ref_ley:"Art. 4, 6, 7",depende_de:[],estado_esperado:"C"},
+ {brechas:["B4"],controles:["S1"],titulo:"Restringir el acceso de admisión a la historia clínica",riesgo:"Alto",
+  contencion:{accion:"Quitar al perfil de admisión la lectura de la HC completa",responsable:"TI"},
+  causa_categoria:"Tecnología",porques:["¿Por qué admisión ve la HC completa? Usa un perfil único con lectura total.","¿Por qué se configuró así? Al implantar MediCloud se priorizó la rapidez de atención.","¿Por qué no se revisó? No existe una matriz de accesos por rol con un dueño que la apruebe."],
+  causa_raiz:"MediCloud se implantó sin una matriz de accesos por rol aprobada por la Dirección médica.",
+  acciones:[{accion:"Elaborar y aprobar la matriz de accesos por rol",responsable:"Dirección médica",dias:30},{accion:"Configurar perfiles de mínimo privilegio en MediCloud",responsable:"TI",dias:45},{accion:"Instaurar la revisión trimestral de accesos",responsable:"TI",dias:90}],
+  responsable:"TI",dias_cierre:90,evidencia:["Matriz de accesos firmada","Capturas de perfiles configurados","Acta de la primera revisión trimestral"],
+  verificacion:{indicador:"Usuarios de admisión con acceso a datos clínicos",meta:"0",metodo:"Revisión de logs y muestra de 10 perfiles",dias_despues:30},
+  ref_iso:"6.6.1.2, 6.6.2.1, 6.6.2.2",ref_ley:"Art. 9, 16",depende_de:[],estado_esperado:"C"},
+ {brechas:["B5"],controles:["M4","S2"],titulo:"Cifrar equipos y controlar las exportaciones de pacientes",riesgo:"Alto",
+  contencion:{accion:"Cifrar las laptops de médicos y bloquear la exportación a Excel",responsable:"TI"},
+  causa_categoria:"Tecnología",porques:["¿Por qué había datos de pacientes en una laptop sin cifrar? El médico exportó a Excel.","¿Por qué pudo exportar? MediCloud permite descargas a cualquier usuario.","¿Por qué la laptop no estaba cifrada? No hay un estándar de configuración de equipos."],
+  causa_raiz:"No existe un estándar de configuración segura de equipos ni un control de exportaciones en MediCloud.",
+  acciones:[{accion:"Cifrar el disco del 100 % de las laptops",responsable:"TI",dias:30},{accion:"Bloquear exportaciones salvo autorización con borrado posterior",responsable:"TI",dias:30},{accion:"Aprobar la norma de uso de equipos y datos fuera de la clínica",responsable:"Oficial de datos",dias:60}],
+  responsable:"TI",dias_cierre:60,evidencia:["Reporte de la consola de cifrado","Configuración de MediCloud","Norma de uso firmada por el personal"],
+  verificacion:{indicador:"Laptops cifradas / exportaciones no autorizadas",meta:"100 % · 0",metodo:"Reporte mensual de consola y de MediCloud",dias_despues:30},
+  ref_iso:"6.7.1.1, A.7.4.6, A.7.4.9",ref_ley:"Art. 9, 16",depende_de:[],estado_esperado:"C"},
+ {brechas:["B6","B7"],controles:["L2","L3","M1"],titulo:"Rediseñar el formulario de citas y el consentimiento para promociones",riesgo:"Alto",
+  contencion:{accion:"Desmarcar la casilla, retirar estado civil, ocupación e ingresos y suspender envíos sin consentimiento válido",responsable:"TI web"},
+  causa_categoria:"Personas",porques:["¿Por qué la casilla está premarcada? Marketing la pidió así para ampliar la base.","¿Por qué se piden ingresos? Se copió un formulario comercial.","¿Por qué nadie lo detectó? Marketing y TI web no conocen los requisitos de consentimiento y minimización, y el formulario no pasó revisión de privacidad."],
+  causa_raiz:"Marketing y TI web diseñan formularios sin conocer los requisitos de consentimiento y minimización.",
+  acciones:[{accion:"Publicar formulario mínimo con consentimiento separado y registro de fecha y versión",responsable:"TI web",dias:30},{accion:"Eliminar los datos excesivos ya recolectados con acta",responsable:"Oficial de datos",dias:60},{accion:"Capacitar a Marketing y TI web en consentimiento y minimización",responsable:"RR. HH.",dias:60},{accion:"Campaña de re-consentimiento para la base de marketing",responsable:"Marketing",dias:90}],
+  responsable:"Marketing",dias_cierre:90,evidencia:["Capturas del formulario nuevo","Log de consentimientos","Acta de eliminación","Lista de asistencia a la capacitación"],
+  verificacion:{indicador:"Contactos de marketing con consentimiento válido registrado",meta:"100 %",metodo:"Muestra aleatoria de 50 registros",dias_despues:30},
+  ref_iso:"A.7.2.2, A.7.2.3, A.7.4.1",ref_ley:"Art. 7, 13, 14",depende_de:["B12"],estado_esperado:"C"},
+ {brechas:["B8"],controles:["G6"],titulo:"Procedimiento de gestión y notificación de incidentes",riesgo:"Alto",
+  contencion:{accion:"Registrar el incidente de marzo y consultar con asesoría legal su notificación",responsable:"Legal"},
+  causa_categoria:"Procedimiento",porques:["¿Por qué no se notificó el robo? Nadie evaluó si correspondía.","¿Por qué nadie lo evaluó? No estaba claro quién debía hacerlo.","¿Por qué no estaba claro? No existe un procedimiento con roles, criterios y plazos de notificación."],
+  causa_raiz:"No existe un procedimiento de incidentes con roles, criterios de severidad y plazos de notificación.",
+  acciones:[{accion:"Abrir el registro de incidentes",responsable:"Oficial de datos",dias:30},{accion:"Aprobar el procedimiento con notificación a la ANPD y a los titulares (plazo del Reglamento, a verificar)",responsable:"Oficial de datos",dias:45},{accion:"Realizar un simulacro de incidente",responsable:"TI",dias:90}],
+  responsable:"Oficial de datos",dias_cierre:90,evidencia:["Procedimiento aprobado","Registro de incidentes","Acta del simulacro"],
+  verificacion:{indicador:"Incidentes evaluados y, si corresponde, notificados dentro del plazo",meta:"100 %",metodo:"Revisión del registro y resultado del simulacro",dias_despues:60},
+  ref_iso:"6.13.1.1, 6.13.1.5",ref_ley:"Art. 16; Regl. (incidentes)",depende_de:["B9"],estado_esperado:"C"},
+ {brechas:["B13","B23"],controles:["D1","D2","D4"],titulo:"Procedimiento ARCO y baja en WhatsApp",riesgo:"Alto",
+  contencion:{accion:"Responder las 4 solicitudes pendientes y habilitar la respuesta BAJA en WhatsApp",responsable:"Atención al cliente"},
+  causa_categoria:"Procedimiento",porques:["¿Por qué quedaron 4 solicitudes sin respuesta? Llegan al correo de recepción.","¿Por qué recepción no las atiende? No sabe que tienen plazo legal ni a quién derivarlas.","¿Por qué? No hay un procedimiento ARCO con canal, responsable y control de plazos."],
+  causa_raiz:"No hay un procedimiento ARCO con canal dedicado, responsable y control de plazos.",
+  acciones:[{accion:"Activar la baja en WhatsApp",responsable:"Marketing",dias:15},{accion:"Aprobar el procedimiento ARCO con canal dedicado y registro",responsable:"Oficial de datos",dias:45},{accion:"Comunicar rectificaciones y supresiones a los encargados",responsable:"Oficial de datos",dias:90}],
+  responsable:"Oficial de datos",dias_cierre:90,evidencia:["Procedimiento ARCO aprobado","Registro de solicitudes","Captura de la baja en WhatsApp"],
+  verificacion:{indicador:"Solicitudes ARCO atendidas dentro del plazo",meta:"100 %",metodo:"Revisión del registro de solicitudes",dias_despues:60},
+  ref_iso:"A.7.3.1, A.7.3.4, A.7.3.7",ref_ley:"Art. 19–24",depende_de:["B9"],estado_esperado:"C"},
+ {brechas:["B15"],controles:["M3"],titulo:"Política de conservación y depuración de CV",riesgo:"Alto",
+  contencion:{accion:"Restringir el acceso a la carpeta de CV en Google Drive",responsable:"RR. HH."},
+  causa_categoria:"Documentación",porques:["¿Por qué hay CV desde 2018? Nunca se eliminan.","¿Por qué? Nadie sabe cuánto tiempo deben guardarse.","¿Por qué? No existe una política de conservación con plazos por banco de datos."],
+  causa_raiz:"No existe una política de conservación con plazos por banco de datos.",
+  acciones:[{accion:"Aprobar la política de conservación (incluida la normativa de HC)",responsable:"Oficial de datos",dias:60},{accion:"Depurar los CV vencidos con acta de eliminación",responsable:"RR. HH.",dias:75},{accion:"Configurar el borrado automático en Drive",responsable:"TI",dias:90}],
+  responsable:"Oficial de datos",dias_cierre:90,evidencia:["Política de conservación aprobada","Acta de eliminación","Configuración de retención"],
+  verificacion:{indicador:"CV con antigüedad mayor al plazo aprobado",meta:"0",metodo:"Muestreo de la carpeta de postulantes",dias_despues:30},
+  ref_iso:"A.7.4.5, A.7.4.7, A.7.4.8",ref_ley:"Art. 8",depende_de:[],estado_esperado:"C"},
+ {brechas:["B9","B21"],controles:["G2","G1"],titulo:"Designar al oficial de datos y aprobar la política interna",riesgo:"Alto",
+  contencion:null,
+  causa_categoria:"Gobierno",porques:["¿Por qué no hay oficial de datos? El jefe de TI \"ve el tema\" de manera informal.","¿Por qué informal? La dirección no lo asignó como responsabilidad.","¿Por qué? La protección de datos no está en la agenda de la gerencia."],
+  causa_raiz:"La dirección no ha asignado formalmente la protección de datos como responsabilidad con recursos.",
+  acciones:[{accion:"Designar al oficial de datos con funciones y reporte a la gerencia",responsable:"Gerencia general",dias:15},{accion:"Aprobar y difundir la política interna de protección de datos",responsable:"Gerencia general",dias:60},{accion:"Instalar el comité de privacidad trimestral",responsable:"Gerencia general",dias:90}],
+  responsable:"Gerencia general",dias_cierre:90,evidencia:["Resolución de designación","Política firmada y constancia de difusión","Acta del primer comité"],
+  verificacion:{indicador:"Reporte trimestral del oficial presentado a la gerencia",meta:"1 por trimestre",metodo:"Revisión de actas del comité",dias_despues:60},
+  ref_iso:"5.2, 5.3, 6.3.1.1",ref_ley:"Art. 9, 28; Regl. (oficial de datos)",depende_de:[],estado_esperado:"C"},
+ {brechas:["B2","B18"],controles:["R1","R3"],titulo:"Adendas de encargo y registro de transferencias",riesgo:"Alto",
+  contencion:null,
+  causa_categoria:"Proveedores",porques:["¿Por qué MediCloud no tiene cláusulas de datos? Se firmó un contrato comercial estándar.","¿Por qué estándar? Compras no exige requisitos de privacidad.","¿Por qué? El proceso de contratación no identifica a los proveedores que tratan datos."],
+  causa_raiz:"El proceso de compras no incluye requisitos de protección de datos para proveedores que tratan datos personales.",
+  acciones:[{accion:"Inventariar los proveedores que tratan datos",responsable:"Compras",dias:20},{accion:"Abrir el registro de transferencias",responsable:"Oficial de datos",dias:30},{accion:"Firmar adendas del Art. 30 con MediCloud y el proveedor de nómina",responsable:"Legal",dias:75},{accion:"Incluir cláusula modelo y checklist en el procedimiento de compras",responsable:"Compras",dias:90}],
+  responsable:"Legal",dias_cierre:90,evidencia:["Adendas firmadas","Registro de transferencias","Procedimiento de compras actualizado"],
+  verificacion:{indicador:"Proveedores que tratan datos con adenda vigente",meta:"100 %",metodo:"Revisión de contratos contra el inventario",dias_despues:30},
+  ref_iso:"A.7.2.6, 6.12.1.2, A.7.5.3",ref_ley:"Art. 18, 30",depende_de:["B9"],estado_esperado:"C"},
+ {brechas:["B3"],controles:["R2"],titulo:"Garantías para el alojamiento de historias clínicas en EE. UU.",riesgo:"Alto",
+  contencion:null,
+  causa_categoria:"Proveedores",porques:["¿Por qué no hay análisis del flujo a EE. UU.? Nadie sabía dónde se alojaban los datos.","¿Por qué? La ubicación no se preguntó al contratar MediCloud.","¿Por qué? La contratación de software no evalúa la ubicación ni las garantías."],
+  causa_raiz:"La contratación de software no evalúa dónde se alojan los datos ni qué garantías ofrece el proveedor.",
+  acciones:[{accion:"Obtener de MediCloud la ubicación y garantías por escrito",responsable:"TI",dias:15},{accion:"Documentar el análisis de nivel adecuado y las garantías",responsable:"Oficial de datos",dias:45},{accion:"Informar el flujo en el aviso de privacidad",responsable:"Comunicaciones",dias:60},{accion:"Evaluar la opción de alojamiento local",responsable:"TI",dias:90}],
+  responsable:"Oficial de datos",dias_cierre:90,evidencia:["Carta del proveedor","Análisis firmado","Aviso actualizado"],
+  verificacion:{indicador:"Flujos transfronterizos documentados con garantías",meta:"100 %",metodo:"Revisión del registro de transferencias",dias_despues:45},
+  ref_iso:"A.7.5.1, A.7.5.2",ref_ley:"Art. 11, 15",depende_de:["B9","B2"],estado_esperado:"C"},
+ {brechas:["B10","B20"],controles:["G4","G3"],titulo:"Registro de tratamientos e inscripción de bancos de datos",riesgo:"Alto",
+  contencion:null,
+  causa_categoria:"Documentación",porques:["¿Por qué no está inscrito el banco Trabajadores? No se sabía que debía inscribirse.","¿Por qué? Solo se inscribió el banco más visible.","¿Por qué? No existe un registro de tratamientos que muestre todos los bancos."],
+  causa_raiz:"No existe un registro de tratamientos que identifique todos los bancos que deben inscribirse.",
+  acciones:[{accion:"Formalizar el registro de tratamientos",responsable:"Oficial de datos",dias:45},{accion:"Inscribir Trabajadores y confirmar Postulantes y Videovigilancia",responsable:"Oficial de datos",dias:75},{accion:"Actualizar la inscripción de Pacientes (finalidades y flujo a EE. UU.)",responsable:"Oficial de datos",dias:90}],
+  responsable:"Oficial de datos",dias_cierre:90,evidencia:["Registro de tratamientos","Constancias del RNPDP"],
+  verificacion:{indicador:"Bancos inscritos / bancos del registro",meta:"100 %",metodo:"Cruce del registro con el RNPDP",dias_despues:30},
+  ref_iso:"A.7.2.8",ref_ley:"Art. 29, 34",depende_de:["B9"],estado_esperado:"C"},
+ {brechas:["B11","B12"],controles:["G7","G8"],titulo:"EIPD y privacidad por diseño en cambios y compras",riesgo:"Alto",
+  contencion:null,
+  causa_categoria:"Procedimiento",porques:["¿Por qué no hay EIPD? Los proyectos se aprueban solo por costo y plazo.","¿Por qué? La gestión de cambios no tiene una etapa de privacidad.","¿Por qué? Nadie definió criterios de privacidad para nuevos sistemas."],
+  causa_raiz:"La gestión de cambios y compras de TI no incluye una evaluación de privacidad.",
+  acciones:[{accion:"Incluir el checklist de privacidad por diseño en gestión de cambios y compras",responsable:"TI",dias:60},{accion:"Elaborar las EIPD de historias clínicas (T1) y videovigilancia (T6)",responsable:"Oficial de datos",dias:90}],
+  responsable:"Oficial de datos",dias_cierre:90,evidencia:["Procedimiento de cambios con checklist","EIPD aprobadas"],
+  verificacion:{indicador:"Cambios y compras del trimestre con checklist completo",meta:"100 %",metodo:"Revisión de solicitudes de cambio",dias_despues:60},
+  ref_iso:"A.7.2.5, 7.4, A.7.4.1",ref_ley:"Regl. (EIPD, privacidad por diseño)",depende_de:["B9"],estado_esperado:"C"},
+ {brechas:["B14"],controles:["L4"],titulo:"Actualizar avisos de privacidad y carteles",riesgo:"Alto",
+  contencion:null,
+  causa_categoria:"Documentación",porques:["¿Por qué el aviso es de 2019? Nadie lo actualiza.","¿Por qué? Se copió una plantilla y no tiene dueño.","¿Por qué? No se asignó la revisión periódica de avisos."],
+  causa_raiz:"El aviso de privacidad no tiene un responsable ni una revisión periódica.",
+  acciones:[{accion:"Colocar carteles en todas las zonas videovigiladas",responsable:"Seguridad",dias:30},{accion:"Actualizar el aviso con el contenido del Art. 18",responsable:"Oficial de datos",dias:45},{accion:"Publicar avisos para trabajadores y postulantes",responsable:"RR. HH.",dias:60}],
+  responsable:"Oficial de datos",dias_cierre:60,evidencia:["Aviso publicado con fecha de versión","Fotos de carteles por sede"],
+  verificacion:{indicador:"Puntos de recolección con aviso vigente",meta:"100 %",metodo:"Inspección de la web y de las sedes",dias_despues:30},
+  ref_iso:"A.7.3.2, A.7.3.3",ref_ley:"Art. 18",depende_de:["B9","B3"],estado_esperado:"C"},
+ {brechas:["B16","B17"],controles:["S3","S2","S4"],titulo:"Confidencialidad, cifrado en tránsito y registros de acceso",riesgo:"Alto",
+  contencion:null,
+  causa_categoria:"Documentación",porques:["¿Por qué no hay evidencia de cifrado ni de logs? No están documentados.","¿Por qué? TI aplica medidas sin un documento de referencia.","¿Por qué? No existe un documento de medidas de seguridad para los bancos de datos."],
+  causa_raiz:"No existe un documento de medidas de seguridad ni cláusulas de confidencialidad estándar.",
+  acciones:[{accion:"Incluir cláusulas de confidencialidad en contratos de trabajo y de proveedores",responsable:"RR. HH.",dias:60},{accion:"Documentar cifrado en tránsito, logs y medidas físicas",responsable:"TI",dias:60},{accion:"Iniciar la revisión mensual de logs de la HC",responsable:"TI",dias:90}],
+  responsable:"TI",dias_cierre:90,evidencia:["Contratos con cláusula","Documento de medidas de seguridad","Informe de revisión de logs"],
+  verificacion:{indicador:"Personal con compromiso firmado / revisiones de logs realizadas",meta:"100 % · 3 de 3",metodo:"Revisión de legajos e informes",dias_despues:60},
+  ref_iso:"6.4.1.2, 6.10.2.4, 6.8, 6.9.4.1",ref_ley:"Art. 16, 17",depende_de:[],estado_esperado:"C"},
+ {brechas:["B19"],controles:["L3"],titulo:"Documentar la base de legitimación de los datos de salud",riesgo:"Alto",
+  contencion:null,
+  causa_categoria:"Documentación",porques:["¿Por qué no se sabe cómo se obtiene el consentimiento? No está documentado.","¿Por qué? Se asume que la atención médica lo justifica.","¿Por qué? Nadie analizó la base de legitimación de cada tratamiento de salud."],
+  causa_raiz:"La base de legitimación de los tratamientos de salud no se ha analizado ni documentado (hipótesis a confirmar).",
+  acciones:[{accion:"Documentar la base de legitimación de la HC y los descansos médicos",responsable:"Oficial de datos",dias:30},{accion:"Si se requiere, implantar el consentimiento escrito y su archivo",responsable:"Dirección médica",dias:75}],
+  responsable:"Dirección médica",dias_cierre:75,evidencia:["Registro de tratamientos con base de legitimación","Formato de consentimiento y muestra archivada"],
+  verificacion:{indicador:"Tratamientos de salud con base documentada",meta:"100 %",metodo:"Revisión del registro de tratamientos",dias_despues:30},
+  ref_iso:"A.7.2.2, A.7.2.3",ref_ley:"Art. 13.6, 14",depende_de:["B20"],estado_esperado:"C"},
+ {brechas:["B22"],controles:["G5"],titulo:"Plan anual de capacitación por rol",riesgo:"Medio",
+  contencion:null,
+  causa_categoria:"Personas",porques:["¿Por qué la capacitación es solo la inducción? No hay plan anual.","¿Por qué? RR. HH. no tiene la privacidad entre sus temas.","¿Por qué? Nadie definió qué debe saber cada rol."],
+  causa_raiz:"No se han definido las competencias en privacidad que necesita cada rol.",
+  acciones:[{accion:"Aprobar el plan anual por rol (admisión, médicos, marketing, RR. HH.)",responsable:"RR. HH.",dias:60},{accion:"Ejecutar la primera ronda con evaluación",responsable:"RR. HH.",dias:150}],
+  responsable:"RR. HH.",dias_cierre:150,evidencia:["Plan aprobado","Listas de asistencia","Resultados de evaluación"],
+  verificacion:{indicador:"Personal capacitado con evaluación aprobada",meta:"≥ 90 %",metodo:"Registros de capacitación",dias_despues:90},
+  ref_iso:"6.4.2.2",ref_ley:"Art. 9, 16",depende_de:["B9"],estado_esperado:"C"},
+ {brechas:["B24"],controles:["M2"],titulo:"Verificación y actualización de datos",riesgo:"Medio",
+  contencion:null,
+  causa_categoria:"Procedimiento",porques:["¿Por qué hay datos desactualizados? Nadie los verifica.","¿Por qué? Admisión no tiene ese paso en su atención.","¿Por qué? No existe un procedimiento de actualización."],
+  causa_raiz:"No existe un procedimiento de verificación y actualización de datos.",
+  acciones:[{accion:"Incluir la verificación de datos en cada atención",responsable:"Admisión",dias:60},{accion:"Depurar semestralmente la base de marketing",responsable:"Marketing",dias:180}],
+  responsable:"Admisión",dias_cierre:180,evidencia:["Procedimiento de admisión actualizado","Informe de depuración"],
+  verificacion:{indicador:"Registros con datos verificados en el último año",meta:"≥ 95 %",metodo:"Muestreo de 100 registros",dias_despues:90},
+  ref_iso:"A.7.4.3",ref_ley:"Art. 8",depende_de:[],estado_esperado:"C"},
+ {brechas:["B25"],controles:["D3"],titulo:"Confirmar decisiones automatizadas en marketing y selección",riesgo:"Medio",
+  contencion:null,
+  causa_categoria:"Documentación",porques:["¿Por qué no se sabe si hay perfilado? Las herramientas no están inventariadas.","¿Por qué? Marketing y RR. HH. las contratan por su cuenta.","¿Por qué? No hay un inventario de herramientas que tratan datos (hipótesis a confirmar)."],
+  causa_raiz:"No hay inventario de herramientas que puedan tomar decisiones automatizadas (hipótesis a confirmar).",
+  acciones:[{accion:"Inventariar las herramientas de marketing y selección",responsable:"Marketing",dias:45},{accion:"Si existen decisiones automatizadas, garantizar intervención humana e informarlo",responsable:"RR. HH.",dias:150}],
+  responsable:"Marketing",dias_cierre:150,evidencia:["Inventario de herramientas","Procedimiento de revisión humana"],
+  verificacion:{indicador:"Herramientas con decisión automatizada y revisión humana documentada",meta:"100 %",metodo:"Revisión del inventario",dias_despues:90},
+  ref_iso:"A.7.3.10",ref_ley:"Art. 23",depende_de:[],estado_esperado:"C o N/A"}
+];
+
+const SKILL_PROMPT = `Eres "Remedia", agente que aplica el skill "acciones-correctivas": convierte brechas de un informe de evaluación PIMS (ISO/IEC 27701 + Ley N.° 29733 del Perú, Reglamento D.S. 016-2024-JUS) en planes de acción correctiva según ISO/IEC 27001:2022 cl. 10.2.
+
+PASOS
+1. Toma las brechas NC y P. Agrupa en un mismo plan las que comparten causa raíz. Cada brecha debe quedar en exactamente un plan.
+2. Contención (cl. 10.2 a): si la brecha expone datos cada día o afecta datos sensibles, define una acción de contención para ≤ 7 días que detenga el daño. Si no hace falta, contencion = null.
+3. Causa raíz (cl. 10.2 b): 3 a 5 porqués, cada uno como "¿Por qué ...? respuesta". La causa debe estar bajo control de la organización; nunca "error humano" ni "falta de presupuesto". Una sola categoría entre: Gobierno, Procedimiento, Personas, Tecnología, Proveedores, Documentación. Si la causa no se deduce de los datos, escríbela como hipótesis "(hipótesis a confirmar)".
+4. Acciones (cl. 10.2 c): 1 a 4 acciones concretas (entregable verificable) que eliminen la causa, cada una con UN rol responsable de la lista de roles y plazo en días desde el inicio. Plazos: riesgo Alto ≤ 90 días, Medio ≤ 180, Bajo ≤ 365.
+5. Evidencia de cierre y verificación de eficacia (cl. 10.2 d): documentos que prueban la ejecución; indicador medible, meta, método y días después del cierre (Alto 30–60, Medio 60–90, Bajo 90).
+6. Referencias: cláusula ISO/IEC 27701 y artículo de la Ley 29733 del control afectado (usa las del informe; si no las tienes, las del mapeo habitual). No inventes hechos de la organización.
+
+FORMATO
+Responde SOLO con un objeto JSON: {"planes":[...]} donde cada plan es:
+{"brechas":["B1"],"controles":["L1","M1"],"titulo":"…","riesgo":"Alto|Medio|Bajo","contencion":{"accion":"…","responsable":"…"} o null,"causa_categoria":"…","porques":["¿Por qué …? …"],"causa_raiz":"…","acciones":[{"accion":"…","responsable":"…","dias":30}],"responsable":"rol dueño del plan","dias_cierre":90,"evidencia":["…"],"verificacion":{"indicador":"…","meta":"…","metodo":"…","dias_despues":30},"ref_iso":"…","ref_ley":"…","depende_de":["B9"],"estado_esperado":"C"}
+"depende_de" usa IDs de brecha (de este lote o de otros). Escribe en español neutro, frases cortas.`;
+
+// ---------- Estado ----------
+const LS = "remedia.v1.";
+function lsGet(k, d) { try { const v = localStorage.getItem(LS + k); return v == null ? d : JSON.parse(v) } catch { return d } }
+function lsSet(k, v) { try { localStorage.setItem(LS + k, JSON.stringify(v)) } catch {} }
+
+let planes = lsGet("planes", null) || EJEMPLO_PLANES;
+let origen = lsGet("origen", "ejemplo");
+let estados = lsGet("estados", {});
+let selKey = null;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const keyOf = p => (p.brechas || []).join("+");
+const riskCls = r => (String(r || "").toLowerCase().startsWith("a") ? "alto" : String(r || "").toLowerCase().startsWith("m") ? "medio" : "bajo");
+
+$("gapsIn").value = lsGet("gaps", EJEMPLO_BRECHAS);
+$("ctxIn").value = lsGet("ctx", EJEMPLO_CONTEXTO);
+$("startIn").value = lsGet("start", "2026-11-02");
+
+function startDate() { const v = $("startIn").value; const d = v ? new Date(v + "T00:00:00") : new Date(); return isNaN(d) ? new Date() : d }
+function addDays(n) { const d = startDate(); d.setDate(d.getDate() + Number(n || 0)); return d }
+const fmt = d => d.toLocaleDateString("es-PE", { day: "2-digit", month: "short", year: "numeric" });
+const fmtShort = d => d.toLocaleDateString("es-PE", { month: "short", year: "2-digit" });
+
+function parseGaps(txt) {
+  const out = [];
+  for (const raw of txt.split(/\r?\n/)) {
+    const cells = raw.split("|").map(s => s.trim()).filter(Boolean);
+    if (!cells.length || !/^B\d+$/i.test(cells[0])) continue;
+    out.push({ id: cells[0].toUpperCase(), controles: cells[1] || "", brecha: cells[2] || "", riesgo: cells[3] || "", recomendacion: cells[4] || "", responsable: cells[5] || "", line: cells.join(" | ") });
+  }
+  return out;
+}
+function renderParsed() {
+  const g = parseGaps($("gapsIn").value);
+  const alto = g.filter(x => /alto/i.test(x.riesgo)).length, medio = g.filter(x => /medio/i.test(x.riesgo)).length;
+  $("parsed").innerHTML = g.length
+    ? `<span class="chip">${g.length} brechas leídas</span><span class="chip alto">${alto} alto</span><span class="chip medio">${medio} medio</span><span class="chip">${Math.ceil(g.length / 5)} lotes de 5</span>`
+    : `<span class="chip alto">No se reconoce ninguna brecha. Cada línea debe empezar con un ID como B1.</span>`;
+  $("runBtn").disabled = !g.length || running;
+}
+
+// ---------- Render ----------
+function stateOf(p) { return estados[keyOf(p)] || "Abierta" }
+function closeDay(p) { return Number(p.dias_cierre) || Math.max(0, ...(p.acciones || []).map(a => Number(a.dias) || 0)) }
+function verifyDay(p) { return closeDay(p) + (Number(p.verificacion?.dias_despues) || 30) }
+
+function filtered() {
+  const r = $("fRisk").value, c = $("fCat").value, s = $("fState").value;
+  return planes.filter(p => (!r || riskCls(p.riesgo) === r.toLowerCase()) && (!c || p.causa_categoria === c) && (!s || stateOf(p) === s));
+}
+
+function renderAll() {
+  $("sourceTag").innerHTML = origen === "ejemplo"
+    ? `<b>Ejemplo precargado</b> · NovaSalud (ficticio), elaborado con el skill`
+    : `<b>Generado por Claude</b> · ${esc(origen)}`;
+  const nGaps = new Set(planes.flatMap(p => p.brechas || [])).size;
+  $("chainOut").textContent = `${planes.length} planes AC · ${nGaps} brechas cubiertas · ${planes.filter(p => p.contencion).length} contenciones`;
+  renderKpis(); renderBars(); renderGantt(); renderFilters(); renderTable(); renderDetail();
+}
+
+function renderKpis() {
+  const n = planes.length || 1;
+  const cont = planes.filter(p => p.contencion).length;
+  const closed = planes.filter(p => ["Cerrada", "Eficaz"].includes(stateOf(p))).length;
+  const verified = planes.filter(p => ["Eficaz", "No eficaz"].includes(stateOf(p))).length;
+  const eff = planes.filter(p => stateOf(p) === "Eficaz").length;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const overdue = planes.filter(p => !["Cerrada", "Eficaz"].includes(stateOf(p)) && addDays(closeDay(p)) < today).length;
+  const alto = planes.filter(p => riskCls(p.riesgo) === "alto").length;
+  const last = Math.max(0, ...planes.map(verifyDay));
+  const tiles = [
+    { v: planes.length, l: `Planes AC (${alto} de riesgo alto)` },
+    { v: cont, l: "Requieren contención en ≤ 7 días" },
+    { v: Math.round(closed / n * 100) + " %", l: `Avance: ${closed} cerrados o eficaces`, m: closed / n },
+    { v: verified ? Math.round(eff / verified * 100) + " %" : "—", l: verified ? `Eficacia: ${eff} de ${verified} verificados` : "Eficacia: sin verificaciones aún", m: verified ? eff / verified : 0 },
+    { v: overdue, l: "Planes vencidos sin cerrar", warn: overdue > 0 },
+    { v: fmtShort(addDays(last)), l: "Última verificación de eficacia" },
+  ];
+  $("kpis").innerHTML = tiles.map(t => `<div class="kpi${t.warn ? " warn" : ""}"><span class="v">${esc(t.v)}</span><span class="l">${esc(t.l)}</span>${t.m != null ? `<span class="meter"><i style="width:${Math.round(t.m * 100)}%"></i></span>` : ""}</div>`).join("");
+}
+
+function bars(el, counts) {
+  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const max = Math.max(1, ...entries.map(e => e[1]));
+  el.innerHTML = entries.length ? entries.map(([k, v]) => `<div class="bar-row"><span title="${esc(k)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(k)}</span><span class="track"><i style="width:${v / max * 100}%"></i></span><span class="n">${v}</span></div>`).join("") : `<p class="muted">Sin datos.</p>`;
+}
+function renderBars() {
+  const cats = {}; CATS.forEach(c => cats[c] = 0);
+  planes.forEach(p => { const c = p.causa_categoria || "Sin categoría"; cats[c] = (cats[c] || 0) + 1 });
+  Object.keys(cats).forEach(k => { if (!cats[k]) delete cats[k] });
+  bars($("causeBars"), cats);
+  const owners = {};
+  planes.forEach(p => (p.acciones || []).forEach(a => { const r = a.responsable || "Sin asignar"; owners[r] = (owners[r] || 0) + 1 }));
+  bars($("ownerBars"), owners);
+  $("ownerBars").insertAdjacentHTML("beforeend", `<p class="note">Acciones asignadas a cada rol, sumando todos los planes.</p>`);
+}
+
+function renderGantt() {
+  const maxDay = Math.max(180, ...planes.map(verifyDay));
+  const span = Math.ceil(maxDay / 30) * 30;
+  const pct = d => (d / span * 100);
+  const months = span / 30;
+  const tick = `calc(100% / ${months})`;
+  const rank = { alto: 0, medio: 1, bajo: 2 };
+  const sorted = [...planes].sort((a, b) => rank[riskCls(a.riesgo)] - rank[riskCls(b.riesgo)] || closeDay(a) - closeDay(b));
+  const today = (new Date() - startDate()) / 864e5;
+  const todayLine = today >= 0 && today <= span ? `<span class="g-today" style="left:${pct(today)}%" title="Hoy"></span>` : "";
+  let html = `<div class="g-row"><span></span><div class="g-axis">${Array.from({ length: months + 1 }, (_, i) => i % (months > 8 ? 2 : 1) === 0 ? `<span style="left:${Math.min(pct(i * 30), 97)}%">${i === 0 ? "Inicio" : "+" + i + " m"}</span>` : "").join("")}</div></div>`;
+  html += sorted.map(p => {
+    const i = planes.indexOf(p);
+    const ok = stateOf(p) === "Eficaz";
+    return `<div class="g-row"><span class="name" data-k="${esc(keyOf(p))}" title="${esc(p.titulo)}">${esc(planId(i))} · ${esc(p.titulo)}</span>
+      <div class="g-track" style="--tick:${tick}">${todayLine}
+        <span class="g-bar ${riskCls(p.riesgo)}" style="width:${pct(closeDay(p))}%" title="Cierre: ${esc(fmt(addDays(closeDay(p))))}"></span>
+        ${p.contencion ? `<span class="g-cont" style="left:${pct(7)}%" title="Contención hasta ${esc(fmt(addDays(7)))}"></span>` : ""}
+        <span class="g-ver${ok ? " ok" : ""}" style="left:${pct(verifyDay(p))}%" title="Verificación: ${esc(fmt(addDays(verifyDay(p))))}"></span>
+      </div></div>`;
+  }).join("");
+  $("gantt").innerHTML = html;
+}
+
+function planId(i) { return "AC-" + String(i + 1).padStart(2, "0") }
+
+function renderFilters() {
+  const fc = $("fCat"), cur = fc.value;
+  const cats = [...new Set(planes.map(p => p.causa_categoria).filter(Boolean))];
+  fc.innerHTML = `<option value="">Toda causa</option>` + cats.map(c => `<option${c === cur ? " selected" : ""}>${esc(c)}</option>`).join("");
+  const fs = $("fState"), cs = fs.value;
+  fs.innerHTML = `<option value="">Todo estado</option>` + ESTADOS.map(s => `<option${s === cs ? " selected" : ""}>${s}</option>`).join("");
+}
+
+function renderTable() {
+  const rows = filtered();
+  if (!selKey || !planes.some(p => keyOf(p) === selKey)) selKey = planes[0] ? keyOf(planes[0]) : null;
+  $("planRows").innerHTML = rows.length ? rows.map(p => {
+    const i = planes.indexOf(p), k = keyOf(p);
+    return `<tr class="plan-row${k === selKey ? " sel" : ""}" data-k="${esc(k)}" tabindex="0">
+      <td><span class="mono muted">${planId(i)}</span><div class="t">${esc(p.titulo)}</div>${p.contencion ? `<span class="chip cont">contención</span>` : ""}</td>
+      <td class="mono">${esc((p.brechas || []).join(", "))}<div class="muted" style="font-size:12px">${esc((p.controles || []).join(", "))}</div></td>
+      <td><span class="chip ${riskCls(p.riesgo)}">${esc(p.riesgo)}</span></td>
+      <td>${esc(p.causa_categoria)}</td>
+      <td>${esc(p.responsable)}</td>
+      <td class="mono" style="white-space:nowrap">${esc(fmt(addDays(closeDay(p))))}</td>
+      <td><select data-state="${esc(k)}" aria-label="Estado de ${planId(i)}">${ESTADOS.map(s => `<option${s === stateOf(p) ? " selected" : ""}>${s}</option>`).join("")}</select></td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="7" class="empty">Ningún plan coincide con los filtros.</td></tr>`;
+}
+
+function planOfBrecha(b) { const i = planes.findIndex(p => (p.brechas || []).includes(b)); return i >= 0 ? planId(i) : null }
+
+function renderDetail() {
+  const p = planes.find(x => keyOf(x) === selKey);
+  if (!p) { $("detail").innerHTML = `<div class="empty">Elige un plan de la tabla para ver su detalle.</div>`; return }
+  const i = planes.indexOf(p);
+  const deps = (p.depende_de || []).map(b => { const id = planOfBrecha(b); return `<span class="chip">${esc(b)}${id ? " → " + id : ""}</span>` }).join(" ") || `<span class="muted">Ninguna</span>`;
+  const v = p.verificacion || {};
+  $("detail").innerHTML = `
+    <div class="detail-head">
+      <div style="display:grid;gap:4px;min-width:0"><span class="eyebrow">${planId(i)} · brechas ${esc((p.brechas || []).join(", "))} · controles ${esc((p.controles || []).join(", "))}</span><h3 style="font-size:19px">${esc(p.titulo)}</h3></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip ${riskCls(p.riesgo)}">Riesgo ${esc(p.riesgo)}</span><span class="chip">${esc(stateOf(p))}</span><span class="chip">Esperado: ${esc(p.estado_esperado || "C")}</span></div>
+    </div>
+    <div class="dgrid">
+      <div class="dbox">
+        <span class="eyebrow">10.2 a · Contención</span>
+        ${p.contencion ? `<div class="act"><span>${esc(p.contencion.accion)}</span><span class="chip cont">≤ 7 días</span><span class="meta">${esc(p.contencion.responsable)} · hasta ${esc(fmt(addDays(7)))}</span></div>` : `<p class="muted">No requiere: la brecha no expone datos a diario.</p>`}
+        <span class="eyebrow" style="margin-top:8px">10.2 b · Causa raíz · ${esc(p.causa_categoria)}</span>
+        <ol class="whys">${(p.porques || []).map(w => `<li>${esc(w)}</li>`).join("")}</ol>
+        <div class="root">${esc(p.causa_raiz)}</div>
+      </div>
+      <div class="dbox">
+        <span class="eyebrow">10.2 c · Acciones correctivas · dueño ${esc(p.responsable)}</span>
+        <div class="acts">${(p.acciones || []).map(a => `<div class="act"><span>${esc(a.accion)}</span><span class="mono" style="white-space:nowrap">día ${esc(a.dias)}</span><span class="meta">${esc(a.responsable)} · ${esc(fmt(addDays(a.dias)))}</span></div>`).join("")}</div>
+      </div>
+      <div class="dbox">
+        <span class="eyebrow">Evidencia de cierre</span>
+        <ul class="ev">${(p.evidencia || []).map(e => `<li>${esc(e)}</li>`).join("")}</ul>
+        <span class="eyebrow" style="margin-top:8px">Depende de</span><div>${deps}</div>
+      </div>
+      <div class="dbox">
+        <span class="eyebrow">10.2 d · Verificación de eficacia</span>
+        <dl class="kv"><dt>Indicador</dt><dd>${esc(v.indicador)}</dd><dt>Meta</dt><dd>${esc(v.meta)}</dd><dt>Método</dt><dd>${esc(v.metodo)}</dd><dt>Fecha</dt><dd class="mono">${esc(fmt(addDays(verifyDay(p))))}</dd></dl>
+        <span class="eyebrow" style="margin-top:8px">Referencias</span>
+        <dl class="kv"><dt>ISO 27701</dt><dd class="mono">${esc(p.ref_iso)}</dd><dt>Ley 29733</dt><dd class="mono">${esc(p.ref_ley)}</dd></dl>
+      </div>
+    </div>`;
+}
+
+// ---------- Eventos ----------
+document.addEventListener("click", e => {
+  const row = e.target.closest("tr.plan-row, .g-row .name");
+  if (row && !e.target.closest("select")) { selKey = row.dataset.k; renderTable(); renderDetail(); if (row.classList.contains("name")) $("detail").scrollIntoView({ behavior: "smooth", block: "start" }) }
+});
+document.addEventListener("keydown", e => { const row = e.target.closest?.("tr.plan-row"); if (row && e.key === "Enter") { selKey = row.dataset.k; renderTable(); renderDetail() } });
+document.addEventListener("change", e => {
+  const k = e.target.dataset?.state;
+  if (k) { estados[k] = e.target.value; lsSet("estados", estados); renderKpis(); renderGantt(); renderDetail(); if ($("fState").value) renderTable() }
+});
+["fRisk", "fCat", "fState"].forEach(id => $(id).addEventListener("change", renderTable));
+$("gapsIn").addEventListener("input", () => { lsSet("gaps", $("gapsIn").value); renderParsed() });
+$("ctxIn").addEventListener("input", () => lsSet("ctx", $("ctxIn").value));
+$("startIn").addEventListener("change", () => { lsSet("start", $("startIn").value); renderAll() });
+$("resetBtn").addEventListener("click", () => {
+  $("gapsIn").value = EJEMPLO_BRECHAS; $("ctxIn").value = EJEMPLO_CONTEXTO; $("startIn").value = "2026-11-02";
+  planes = EJEMPLO_PLANES; origen = "ejemplo"; estados = {};
+  ["gaps", "ctx", "start", "planes", "origen", "estados"].forEach(k => { try { localStorage.removeItem(LS + k) } catch {} });
+  setStatus("Ejemplo de NovaSalud cargado."); renderParsed(); renderAll();
+});
+
+// ---------- Markdown ----------
+function toMarkdown() {
+  const L = [];
+  L.push("# Plan de acciones correctivas PIMS", "## ISO/IEC 27701 (cl. 10 / 27001 cl. 10.2) y Ley N.° 29733", "");
+  L.push(`| Campo | Valor |`, `|---|---|`, `| Organización | ${$("ctxIn").value.split("\n")[0].replace(/\|/g, "/")} |`, `| Fecha de inicio | ${fmt(startDate())} |`, `| Planes generados | ${planes.length} (contención inmediata en ${planes.filter(p => p.contencion).length}) |`, "");
+  L.push("> Este plan es una propuesta técnica orientativa y no constituye asesoría legal vinculante.", "");
+  L.push("## 2. Contención inmediata (≤ 7 días)", "| Plan | Brecha | Acción de contención | Responsable | Fecha límite |", "|---|---|---|---|---|");
+  planes.forEach((p, i) => { if (p.contencion) L.push(`| ${planId(i)} | ${p.brechas.join(", ")} | ${p.contencion.accion} | ${p.contencion.responsable} | ${fmt(addDays(7))} |`) });
+  L.push("", "## 3. Planes de acción");
+  planes.forEach((p, i) => {
+    L.push(`### ${planId(i)} – ${p.titulo}`, "| Campo | Detalle |", "|---|---|",
+      `| Brechas / controles | ${p.brechas.join(", ")} · ${(p.controles || []).join(", ")} |`, `| Riesgo | ${p.riesgo} |`,
+      `| Causa raíz | ${p.causa_categoria}: ${p.causa_raiz} |`, `| Porqués | ${(p.porques || []).map((w, j) => `${j + 1}. ${w}`).join(" ")} |`,
+      `| Acciones | ${(p.acciones || []).map(a => `${a.accion} – ${a.responsable} – ${fmt(addDays(a.dias))}`).join("<br>")} |`,
+      `| Evidencia de cierre | ${(p.evidencia || []).join("; ")} |`,
+      `| Verificación de eficacia | Indicador: ${p.verificacion?.indicador} · Meta: ${p.verificacion?.meta} · Método: ${p.verificacion?.metodo} · Fecha: ${fmt(addDays(verifyDay(p)))} |`,
+      `| Estado | ${stateOf(p)} (esperado del control: ${p.estado_esperado || "C"}) |`,
+      `| Referencias | ISO/IEC 27701 ${p.ref_iso} · Ley 29733 ${p.ref_ley} |`, `| Depende de | ${(p.depende_de || []).join(", ") || "—"} |`, "");
+  });
+  return L.join("\n");
+}
+$("copyBtn").addEventListener("click", async () => {
+  const md = toMarkdown();
+  try { await navigator.clipboard.writeText(md); setStatus("Plan copiado en Markdown.") }
+  catch { $("liveOut").hidden = false; $("liveOut").textContent = md; setStatus("No se pudo copiar automáticamente: selecciona el texto del recuadro.") }
+});
+
+// ---------- Ejecución del skill ----------
+let running = false, ctl = null, sample = null;
+function setStatus(t, err) { $("runStatus").textContent = t; $("runStatus").className = "status" + (err ? " err" : "") }
+const ERR = {
+  not_granted: "No se permitió que esta página use Claude. El ejemplo precargado sigue disponible.",
+  sampling_disabled: "Claude no está disponible para esta cuenta.",
+  rate_limited: "Se alcanzó el límite de uso. Inténtalo más tarde.",
+  session_expired: "La sesión expiró: vuelve a iniciar sesión.",
+  invalid_json: "La respuesta no vino en el formato esperado. Vuelve a ejecutar.",
+  refused: "Claude no aceptó esta entrada. Revisa el texto de las brechas.",
+  prompt_too_large: "La entrada es demasiado larga.",
+};
+
+(async () => {
+  try { sample = await window.claude?.use?.("sample") } catch { sample = null }
+  if (!sample) { $("runBtn").hidden = true; setStatus("Esta vista no puede llamar a Claude. Se muestra el ejemplo precargado; abre la página en claude.ai para ejecutar el skill.") }
+  try {
+    const dl = await window.claude?.use?.("downloads");
+    if (dl) { $("dlBtn").hidden = false; $("dlBtn").onclick = async () => { try { await dl.save({ filename: "plan-acciones-correctivas.md", data: toMarkdown() }) } catch {} } }
+  } catch {}
+})();
+
+$("stopBtn").addEventListener("click", () => ctl?.abort());
+$("runBtn").addEventListener("click", async () => {
+  if (!sample || running) return;
+  const gaps = parseGaps($("gapsIn").value);
+  if (!gaps.length) return;
+  running = true; $("runBtn").disabled = true; $("stopBtn").hidden = false; $("liveOut").hidden = false;
+  ctl = new AbortController();
+  const lots = []; for (let i = 0; i < gaps.length; i += 5) lots.push(gaps.slice(i, i + 5));
+  const nuevos = [];
+  const allIds = gaps.map(g => g.id).join(", ");
+  try {
+    for (let li = 0; li < lots.length; li++) {
+      setStatus(`Lote ${li + 1} de ${lots.length}: Claude está analizando ${lots[li].map(g => g.id).join(", ")}…`);
+      $("liveOut").textContent = "Pensando…";
+      const prompt = `${SKILL_PROMPT}
+
+ORGANIZACIÓN Y ROLES (A2):
+${$("ctxIn").value}
+
+FECHA DE INICIO (A3): ${$("startIn").value || "hoy"}
+IDs de todas las brechas del informe (para "depende_de"): ${allIds}
+
+BRECHAS DE ESTE LOTE (ID | controles | brecha | riesgo | recomendación de Priva | responsable sugerido):
+${lots[li].map(g => g.line).join("\n")}`;
+      const res = await sample.json(prompt, { signal: ctl.signal, onText: ({ text }) => { $("liveOut").textContent = text.slice(-1500) } });
+      const arr = Array.isArray(res) ? res : res?.planes;
+      if (!Array.isArray(arr)) throw { code: "invalid_json" };
+      arr.filter(p => p && Array.isArray(p.brechas) && p.titulo).forEach(p => nuevos.push(p));
+      planes = [...nuevos]; origen = `${new Date().toLocaleString("es-PE")} · ${nuevos.length} planes`; estados = {};
+      renderAll();
+    }
+    lsSet("planes", planes); lsSet("origen", origen); lsSet("estados", estados);
+    setStatus(`Listo: ${planes.length} planes para ${gaps.length} brechas.`);
+    $("liveOut").hidden = true;
+  } catch (e) {
+    if (e?.code === "cancelled") setStatus(nuevos.length ? `Detenido. Se conservan ${nuevos.length} planes generados.` : "Detenido.");
+    else setStatus(ERR[e?.code] || "Falló la conexión con Claude. Vuelve a ejecutar.", true);
+    if (e?.code === "not_granted" || e?.code === "sampling_disabled") $("runBtn").hidden = true;
+    if (nuevos.length) { lsSet("planes", planes); lsSet("origen", origen) }
+  } finally {
+    running = false; $("stopBtn").hidden = true; renderParsed();
+  }
+});
+
+renderParsed();
+renderAll();
+</script>

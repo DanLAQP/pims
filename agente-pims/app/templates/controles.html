@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Matriz unificada de controles</h1>
+<p class="tenue">Catálogo fijo que usa el agente evaluador (ISO/IEC 27701:2019 ↔ Ley 29733 / D.S. 016-2024-JUS). Bloque C = responsable, E = encargado.</p>
+<div class="tabla-scroll"><table>
+  <thead><tr><th>ID</th><th>Bloque</th><th>Dominio</th><th>Ámbito</th><th>Control</th><th>Evidencia esperada</th><th>ISO/IEC 27701</th><th>Ley 29733 / Regl.</th></tr></thead>
+  <tbody>
+  {% for c in controles %}
+    <tr><td><b>{{ c.id }}</b></td><td>{{ c.bloque }}</td><td>{{ DOMINIOS[c.dominio] }}</td><td>{{ c.ambito }}</td>
+      <td>{{ c.nombre }}</td><td>{{ c.evidencia_esperada }}</td><td>{{ c.iso }}</td><td>{{ c.ley }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

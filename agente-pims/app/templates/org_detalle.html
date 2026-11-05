@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block contenido %}
+<div class="cabecera">
+  <div>
+    <h1>{{ org.nombre }}</h1>
+    <p class="tenue">{{ org.sector }} · {{ org.tamano }} · Rol: <b>{{ org.rol }}</b> · Alcance: {{ org.alcance }}</p>
+  </div>
+  <form method="post" action="{{ url_for('web.org_eliminar', org_id=org.id) }}" class="en-linea"
+        onsubmit="return confirm('¿Eliminar la organización con todos sus ciclos y planes?')">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <button class="peligro">Eliminar</button>
+  </form>
+</div>
+
+<section class="tarjeta destacada">
+  <h2>Nuevo ciclo de acciones correctivas</h2>
+  <p class="tenue">Entrada A1 del skill: las brechas del informe de evaluación (Priva). Pegue la sección 5 «Brechas y recomendaciones» o suba el informe completo en Markdown.</p>
+  <form method="post" action="{{ url_for('web.importar', org_id=org.id) }}" enctype="multipart/form-data" class="rejilla">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <label>Nombre del informe<input name="nombre_informe" placeholder="Informe Priva, octubre 2026"></label>
+    <label>Fecha de inicio del plan<input type="date" name="fecha_inicio"></label>
+    <label>Archivo .md<input type="file" name="archivo" accept=".md,.txt"></label>
+    <label class="ancho">…o pegue la tabla de brechas
+      <textarea name="texto" rows="6" placeholder="| # | ID control | Brecha | Riesgo | Recomendación | Responsable sugerido | Plazo |"></textarea></label>
+    <button class="primario">Importar brechas</button>
+  </form>
+</section>
+
+<section class="tarjeta">
+  <h2>Ciclos de remediación</h2>
+  {% for ev in org.evaluaciones %}
+    <p><a href="{{ url_for('web.ciclo', ev_id=ev.id) }}">#{{ ev.id }}</a> · {{ ev.fecha_inicio or ev.creado.strftime('%Y-%m-%d') }} ·
+      {{ ev.informe_origen or ev.origen }} · {{ ev.estado }} · {{ ev.resultados|length }} brechas · {{ ev.planes|length }} planes</p>
+  {% else %}<p class="tenue">Sin ciclos.</p>{% endfor %}
+</section>
+
+<details class="tarjeta">
+  <summary><b>Opcional: generar las brechas con el agente evaluador (Priva)</b></summary>
+  <p class="tenue">Si no tiene un informe, el agente evaluador puede diagnosticar la organización ({{ n_casillas }} casillas) con el inventario de tratamientos y las evidencias de abajo; Remedia planifica a continuación.</p>
+  <form method="post" action="{{ url_for('web.evaluar', org_id=org.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <button {% if not org.tratamientos %}disabled title="Agregue al menos un tratamiento"{% endif %}>Evaluar y luego planificar</button>
+  </form>
+
+  {% if org.descripcion %}<h3>Prácticas declaradas</h3><p class="pre">{{ org.descripcion }}</p>{% endif %}
+
+  <h3 id="tratamientos">Inventario de tratamientos</h3>
+  {% if org.tratamientos %}
+  <div class="tabla-scroll"><table>
+    <thead><tr><th>#</th><th>Tratamiento</th><th>Finalidad</th><th>Datos</th><th>Sensibles</th><th>Encargados</th><th>Transf. int.</th><th>Conservación</th><th>RNPDP</th><th></th></tr></thead>
+    <tbody>
+    {% for t in org.tratamientos %}
+      <tr><td>T{{ loop.index }}</td><td>{{ t.nombre }}</td><td>{{ t.finalidad }}</td><td>{{ t.categorias_datos }}</td>
+        <td>{{ 'Sí' if t.datos_sensibles else 'No' }}</td><td>{{ t.encargados }}</td>
+        <td>{{ 'Sí' if t.transferencia_internacional else 'No' }}</td><td>{{ t.conservacion }}</td><td>{{ t.inscrito_rnpdp }}</td>
+        <td><form method="post" action="{{ url_for('web.tratamiento_eliminar', t_id=t.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="enlace">quitar</button></form></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+  <details>
+    <summary>Agregar tratamiento</summary>
+    <form method="post" action="{{ url_for('web.tratamiento_nuevo', org_id=org.id) }}" class="rejilla">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <label>Nombre *<input name="nombre" required></label>
+      <label>Finalidad<input name="finalidad"></label>
+      <label>Titulares<input name="titulares"></label>
+      <label>Categorías de datos<input name="categorias_datos"></label>
+      <label>Base de legitimación<input name="base_legal"></label>
+      <label>Encargados / proveedores<input name="encargados"></label>
+      <label>Conservación<input name="conservacion"></label>
+      <label>Sistema / soporte<input name="sistema"></label>
+      <label>¿Inscrito en el RNPDP?
+        <select name="inscrito_rnpdp"><option>desconocido</option><option>si</option><option>no</option></select></label>
+      <label class="check"><input type="checkbox" name="datos_sensibles" value="1"> Datos sensibles</label>
+      <label class="check"><input type="checkbox" name="transferencia_internacional" value="1"> Flujo transfronterizo</label>
+      <button class="primario">Agregar</button>
+    </form>
+  </details>
+
+  <h3 id="evidencias">Evidencias</h3>
+  {% for e in org.evidencias %}
+    <div class="evidencia"><b>{{ e.titulo }}</b> <span class="pastilla gris">{{ e.tipo }}</span>
+      <form method="post" action="{{ url_for('web.evidencia_eliminar', e_id=e.id) }}" class="en-linea">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="enlace">quitar</button></form>
+      <p class="pre">{{ e.contenido }}</p></div>
+  {% endfor %}
+  <details>
+    <summary>Agregar evidencia</summary>
+    <form method="post" action="{{ url_for('web.evidencia_nueva', org_id=org.id) }}" class="rejilla">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <label>Título *<input name="titulo" required></label>
+      <label>Tipo<select name="tipo"><option>declaración</option><option>documento</option><option>registro</option><option>captura</option></select></label>
+      <label class="ancho">Contenido / extracto<textarea name="contenido" rows="4"></textarea></label>
+      <button class="primario">Agregar</button>
+    </form>
+  </details>
+</details>
+{% endblock %}

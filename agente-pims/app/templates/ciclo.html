@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block titulo %}Ciclo #{{ ev.id }} · Remedia{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div>
+    <h1>Ciclo de remediación #{{ ev.id }} · {{ ev.organizacion.nombre }}</h1>
+    <p class="tenue">Origen: {{ ev.informe_origen or ev.origen }} · Inicio del plan: {{ ev.fecha_inicio }} · Estado: <b>{{ ev.estado }}</b>
+      {% if ev.fase_detalle %}— {{ ev.fase_detalle }}{% endif %}</p>
+  </div>
+  <div class="acciones">
+    <a class="boton" href="{{ url_for('web.traza', ev_id=ev.id) }}">Traza de los agentes</a>
+    {% if ev.planes %}
+      <a class="boton" href="{{ url_for('web.descargar_plan', ev_id=ev.id, fmt='html') }}">Plan de acción</a>
+      <a class="boton" href="{{ url_for('web.descargar_plan', ev_id=ev.id, fmt='md') }}">.md</a>
+    {% endif %}
+    {% if ev.origen == 'evaluador' and ev.indice_global is not none %}
+      <a class="boton" href="{{ url_for('web.descargar_informe', ev_id=ev.id, fmt='html') }}">Informe de brechas</a>
+    {% endif %}
+  </div>
+</div>
+
+<ol class="fases">
+  {% set pasos = [('entrada','A1 · Brechas'),('remediando','10.2 a–c · Planificador'),('completada','10.2 d–g · Seguimiento')] %}
+  {% for clave, nombre in pasos %}
+    {% set clase = '' %}
+    {% if clave == 'entrada' %}{% set clase = 'hecha' if ev.resultados else 'activa' %}
+    {% elif clave == 'remediando' %}{% set clase = 'activa' if ev.estado in ('evaluando','validando','remediando') else ('hecha' if ev.planes else '') %}
+    {% else %}{% set clase = 'activa' if ev.estado == 'completada' else '' %}{% endif %}
+    <li class="{{ clase }}">{{ nombre }}</li>
+  {% endfor %}
+</ol>
+
+{% if ev.error %}<div class="aviso error">{{ ev.error }}
+  {% if ev.estado == 'error' %}
+  <form method="post" action="{{ url_for('web.planificar', ev_id=ev.id) }}" class="en-linea">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <button>Reanudar con Remedia</button> <small>(continúa sin duplicar los planes ya creados)</small>
+  </form>{% endif %}
+</div>{% endif %}
+{% if en_curso %}<p class="tenue">Agente trabajando; la página se actualiza sola. Brechas: {{ ev.resultados|length }} · Planes: {{ ev.planes|length }}</p>{% endif %}
+
+{% if not ev.planes and not en_curso and ev.resultados %}
+<section class="tarjeta destacada">
+  <h2>Generar planes con Remedia</h2>
+  <p>{{ brechas|length }} brechas listas ({{ brechas|selectattr('estado','equalto','SE')|list|length }} sin evidencia → acción de verificación).
+    Revise el estado de cada brecha abajo y lance el agente planificador.</p>
+  <form method="post" action="{{ url_for('web.planificar', ev_id=ev.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <button class="primario">Generar planes con Remedia</button>
+  </form>
+</section>
+{% endif %}
+
+{% if ev.planes %}
+<section class="kpis">
+  <div class="kpi"><span>Planes AC</span><b>{{ t.total }}</b><small>Alto {{ t.por_riesgo.Alto }} · Medio {{ t.por_riesgo.Medio }} · Bajo {{ t.por_riesgo.Bajo }}</small></div>
+  <div class="kpi"><span>Avance</span><b>{{ t.avance }} %</b><small>meta 100 %</small></div>
+  <div class="kpi {% if t.eficacia is not none %}{{ 'verde' if t.eficacia >= 90 else 'rojo' }}{% endif %}"><span>Eficacia</span><b>{{ t.eficacia if t.eficacia is not none else '—' }}{% if t.eficacia is not none %} %{% endif %}</b><small>meta ≥ 90 %</small></div>
+  <div class="kpi {{ 'rojo' if t.vencidas else 'verde' }}"><span>Vencidas</span><b>{{ t.vencidas|length }}</b><small>{{ t.vencidas|join(', ') or 'meta 0' }}</small></div>
+  <div class="kpi"><span>Contención a tiempo</span><b>{{ t.contencion_a_tiempo if t.contencion_a_tiempo is not none else '—' }}{% if t.contencion_a_tiempo is not none %} %{% endif %}</b><small>{{ t.contenciones.a_tiempo }}/{{ t.contenciones.requeridas }} en ≤ 7 días</small></div>
+  <div class="kpi {{ 'rojo' if t.reincidencia else '' }}"><span>Reincidencia</span><b>{{ t.reincidencia|length }}</b><small>{{ t.reincidencia|join(', ') or 'meta 0' }}</small></div>
+</section>
+
+<div class="dos-col">
+  <section class="tarjeta">
+    <h2>Estado de los planes</h2>
+    {% for e, n in t.por_estado.items() %}
+      <div class="barra-dom"><span class="etq">{{ e }}</span>
+        <span class="pista"><span class="relleno est-{{ e|replace(' ','-') }}" style="width: {{ (n / t.total * 100) if t.total else 0 }}%"></span></span>
+        <span class="valor">{{ n }}</span></div>
+    {% endfor %}
+  </section>
+  <section class="tarjeta">
+    <h2>Causa raíz por categoría</h2>
+    {% set maxc = (t.categorias.values()|max) if t.categorias else 1 %}
+    {% for c, n in t.categorias.items() %}
+      <div class="barra-dom"><span class="etq">{{ c }}</span>
+        <span class="pista"><span class="relleno gris" style="width: {{ n / maxc * 100 }}%"></span></span>
+        <span class="valor">{{ n }}</span></div>
+    {% else %}<p class="tenue">—</p>{% endfor %}
+  </section>
+</div>
+
+<section class="tarjeta">
+  <h2>Cronograma</h2>
+  <p class="tenue"><span class="ley-barra"></span> plazo de cierre · <span class="ley-cont"></span> contención · <span class="ley-verif"></span> verificación de eficacia</p>
+  {% for f in cronograma %}
+    <div class="crono">
+      <a href="#plan-{{ f.plan.id }}" class="etq">{{ f.plan.codigo }}</a>
+      <span class="pista-crono">
+        <span class="barra-crono riesgo-{{ f.plan.riesgo }}" style="width: {{ f.pct_fin }}%"></span>
+        {% if f.pct_contencion %}<span class="marca-cont" style="left: {{ f.pct_contencion }}%"></span>{% endif %}
+        <span class="marca-verif" style="left: {{ f.pct_verif }}%"></span>
+      </span>
+      <span class="valor">{{ f.fin }} d</span>
+    </div>
+  {% endfor %}
+</section>
+
+<section class="tarjeta" id="planes">
+  <h2>Planes de acción correctiva y seguimiento</h2>
+  {% if ev.resumen_plan %}<p>{{ ev.resumen_plan }}</p>{% endif %}
+  {% for p in ev.planes %}
+  {% set procesando = p.seguimientos|selectattr('procesamiento','in',['pendiente','procesando'])|list %}
+  <details class="plan" id="plan-{{ p.id }}" {% if procesando %}open{% endif %}>
+    <summary><b>{{ p.codigo }}</b> {{ p.titulo }} <span class="riesgo {{ p.riesgo }}">{{ p.riesgo }}</span>
+      <span class="pastilla gris">{{ p.tipo }}</span> <span class="pastilla est-{{ p.estado|replace(' ','-') }}">{{ p.estado }}</span>
+      {% if p.version > 1 %}<span class="pastilla">v{{ p.version }}</span>{% endif %}
+      {% if vencido(p, hoy) %}<span class="pastilla rojo">vencido</span>{% endif %}</summary>
+    <p><b>Brechas:</b> {% for b in p.brechas %}{{ b.codigo }} ({{ b.controles }}){% if not loop.last %}, {% endif %}{% endfor %}
+      {% if p.causa %}<br><b>Causa raíz ({{ p.causa_categoria }}):</b> {{ p.causa }}{% endif %}
+      {% if p.contencion %}<br><b>Contención{% if p.contencion_dias %} (≤ {{ p.contencion_dias }} d){% endif %}:</b> {{ p.contencion }}
+        {% if p.contencion_ejecutada %}<span class="pastilla verde">ejecutada {{ p.contencion_ejecutada }}</span>{% endif %}{% endif %}
+      {% if p.dependencias %}<br><b>Depende de:</b> {{ p.dependencias }}{% endif %}</p>
+    {% if p.porques %}<ol class="porques">{% for q in p.porques %}<li>{{ q }}</li>{% endfor %}</ol>{% endif %}
+    <div class="tabla-scroll"><table>
+      <thead><tr><th>Acción</th><th>Responsable</th><th>Fecha límite</th><th>Evidencia esperada</th><th>Estado</th></tr></thead>
+      <tbody>{% for a in p.acciones %}
+        <tr><td>{{ a.descripcion }}</td><td>{{ a.responsable }}</td><td>{{ fecha_limite(p, a) }}</td>
+          <td>{{ a.evidencia_cierre }}{% if a.evidencia_presentada %}<br><small class="verde-txt">✔ {{ a.evidencia_presentada }}</small>{% endif %}</td>
+          <td>{{ a.estado }}</td></tr>
+      {% endfor %}</tbody></table></div>
+    <p><b>Eficacia:</b> {{ p.indicador }} · meta {{ p.meta }} · medir {{ p.verificacion_dias }} días tras el cierre
+      {% if p.medicion %}· <b>medición:</b> {{ p.medicion }}{% endif %}</p>
+    {% if p.dictamen %}<p class="dictamen"><b>Dictamen del verificador:</b> {{ p.dictamen }}</p>{% endif %}
+    {% for h in p.historial or [] %}
+      <p class="tenue"><b>Versión {{ h.version }} (No eficaz):</b> causa «{{ h.causa }}» · medición {{ h.medicion }}</p>
+    {% endfor %}
+
+    {% if p.seguimientos %}
+      <h3>Seguimientos</h3>
+      <ul class="seguimientos">{% for s in p.seguimientos|reverse %}
+        <li><b>{{ s.fecha }}</b> · {{ s.procesamiento }}
+          {% if s.estado_resultante %}· {{ s.estado_anterior }} → <b>{{ s.estado_resultante }}</b>{% endif %}
+          {% if s.medicion %}· medición: {{ s.medicion }}{% endif %}
+          {% if s.dictamen %}<br><small>{{ s.dictamen }}</small>{% endif %}</li>
+      {% endfor %}</ul>
+    {% endif %}
+
+    {% if p.estado != 'Eficaz' and not procesando and ev.estado == 'completada' %}
+    <details class="form-seg">
+      <summary>Registrar avance para el agente verificador</summary>
+      <form method="post" action="{{ url_for('web.seguimiento', plan_id=p.id) }}" class="rejilla">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <label>Fecha<input type="date" name="fecha" value="{{ hoy }}"></label>
+        {% if p.contencion_dias and not p.contencion_ejecutada %}
+          <label class="check"><input type="checkbox" name="contencion_ejecutada" value="1"> Contención ejecutada</label>
+        {% endif %}
+        {% for a in p.acciones if a.estado != 'Cerrada' %}
+          <label class="ancho">Evidencia de: {{ a.descripcion }} <small class="tenue">(esperada: {{ a.evidencia_cierre }})</small>
+            <textarea name="evidencia_{{ a.id }}" rows="2" placeholder="Documento, registro o captura que prueba el entregable"></textarea></label>
+        {% endfor %}
+        <label class="ancho">Medición del indicador «{{ p.indicador }}» (meta {{ p.meta }})
+          <input name="medicion" placeholder="Solo cuando se mida la eficacia, p. ej. «0 usuarios de admisión con acceso clínico (logs 30 días)»"></label>
+        <label class="ancho">Comentario<input name="comentario"></label>
+        <button class="primario">Enviar al verificador</button>
+      </form>
+    </details>
+    {% endif %}
+  </details>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="tarjeta" id="brechas">
+  <h2>Brechas de entrada (A1){% if ev.indice_global is not none %} · índice de origen {{ ev.indice_global }} %{% endif %}</h2>
+  <div class="tabla-scroll"><table>
+    <thead><tr><th>#</th><th>Controles</th><th>Brecha</th><th>Ámbito</th><th>Estado</th><th>Riesgo</th><th>Recomendación del informe</th><th>Planes</th></tr></thead>
+    <tbody>
+    {% for b in brechas %}
+      <tr><td>{{ b.codigo }}</td><td><b>{{ b.controles }}</b></td><td>{{ b.hallazgo }}</td><td>{{ b.ambito_txt }}</td>
+        <td>{% if not ev.planes and not en_curso %}
+          <form method="post" action="{{ url_for('web.brecha_estado', r_id=b.id) }}" class="en-linea">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <select name="estado" onchange="this.form.submit()">{% for e in ['NC','P','SE'] %}<option {% if e == b.estado %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+          </form>{% else %}<span class="estado {{ b.estado }}">{{ b.estado }}</span>{% endif %}</td>
+        <td><span class="riesgo {{ b.riesgo }}">{{ b.riesgo }}</span></td>
+        <td><small>{{ b.recomendacion }}</small></td>
+        <td>{{ b.planes|map(attribute='codigo')|join(', ') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<p class="tenue">Tokens usados: {{ ev.tokens_entrada or 0 }} entrada · {{ ev.tokens_salida or 0 }} salida</p>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block contenido %}
+<section class="tarjeta">
+  <h1>Nueva organización</h1>
+  <p class="tenue">Entradas E1–E3 del skill <code>evaluacion-pims</code>. Los tratamientos (E4) y las evidencias (E5) se agregan en el siguiente paso.</p>
+  <form method="post" class="rejilla">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <label>Nombre *<input name="nombre" required></label>
+    <label>Sector *<input name="sector" required></label>
+    <label>Tamaño<input name="tamano" placeholder="trabajadores, clientes, sedes"></label>
+    <label>Rol frente a los datos *
+      <select name="rol">
+        <option value="responsable">Responsable / titular del banco de datos</option>
+        <option value="encargado">Encargado (trata datos por cuenta de otro)</option>
+        <option value="ambos">Ambos</option>
+      </select></label>
+    <label class="ancho">Alcance<input name="alcance" placeholder="Toda la organización"></label>
+    <label class="ancho">Prácticas declaradas (gobierno, incidentes, ARCO, capacitación…)
+      <textarea name="descripcion" rows="6"></textarea></label>
+    <button class="primario">Guardar</button>
+  </form>
+</section>
+{% endblock %}
