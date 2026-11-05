@@ -4,7 +4,7 @@ from functools import wraps
 
 import markdown as md
 from flask import (Blueprint, Response, abort, current_app, flash, jsonify, redirect, render_template, request,
-                   session, url_for)
+                   send_from_directory, session, url_for)
 
 from datetime import date
 
@@ -344,6 +344,12 @@ def api_ciclo(ev_id):
                                       "estado_resultante": s.estado_resultante, "dictamen": s.dictamen}
                                      for s in p.seguimientos]} for p in ev.planes],
     })
+
+
+@bp.route("/arquitectura")
+@login_requerido
+def arquitectura():
+    return send_from_directory(current_app.static_folder, "arquitectura.html")
 
 
 @bp.route("/controles")

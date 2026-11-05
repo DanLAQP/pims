@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arquitectura de Remedia</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap">
+<style>
+/* Layout: diagrama por capas (entrada → agentes → datos → salidas) con etiquetas normativas en cada componente, y tablas de cobertura debajo. */
+:root{
+  --bg:#f4f6f7; --surface:#ffffff; --fg:#14232b; --muted:#566872; --line:#cbd5da;
+  --agent:#0d6b6b; --agent-bg:#e1f1f0; --ext:#7a4a12; --ext-bg:#f8ecd9;
+  --norm:#2b4a8c; --norm-bg:#e4eaf7; --sec:#5b3a7a; --sec-bg:#eee6f5;
+  --display:'IBM Plex Serif',Georgia,serif; --body:'IBM Plex Sans',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f181c; --surface:#17242a; --fg:#e4edf0; --muted:#97aab3; --line:#2f424a;
+  --agent:#5ccfcb; --agent-bg:#143a3b; --ext:#f0bd78; --ext-bg:#3a2b14;
+  --norm:#9fb8ee; --norm-bg:#1d2a4a; --sec:#cfb3ec; --sec-bg:#2d2140; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f181c; --surface:#17242a; --fg:#e4edf0; --muted:#97aab3; --line:#2f424a;
+  --agent:#5ccfcb; --agent-bg:#143a3b; --ext:#f0bd78; --ext-bg:#3a2b14;
+  --norm:#9fb8ee; --norm-bg:#1d2a4a; --sec:#cfb3ec; --sec-bg:#2d2140; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);margin:0;
+  padding-block:32px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:32px}
+h1{font:600 clamp(26px,4vw,38px)/1.15 var(--display);margin:0;text-wrap:balance}
+h2{font:600 20px/1.25 var(--display);margin:0 0 4px;text-wrap:balance}
+p{margin:0}
+.lead{color:var(--muted);max-width:68ch;margin-top:10px}
+.sub{color:var(--muted);font-size:13.5px;max-width:70ch;margin-bottom:14px}
+code,.mono{font-family:var(--mono);font-size:12.5px}
+
+/* leyenda */
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--muted);margin-top:16px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border:1.5px solid var(--line);border-radius:3px;display:inline-block}
+
+/* diagrama */
+.diagram{display:flex;flex-direction:column;gap:0}
+.layer{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.layer>h3{margin:0;font:500 11.5px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.node{border:1.5px solid var(--line);border-radius:5px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0;background:var(--bg)}
+.node b{font-weight:600;font-size:14.5px}
+.node small{color:var(--muted);font-size:12.5px;line-height:1.4}
+.node.agent{border-color:var(--agent);background:var(--agent-bg)}
+.node.ext{border-color:var(--ext);background:var(--ext-bg);border-style:dashed}
+.node.sec{border-color:var(--sec);background:var(--sec-bg)}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{font:500 11px/1.3 var(--mono);color:var(--norm);background:var(--norm-bg);border-radius:3px;padding:2px 6px;white-space:nowrap}
+.chip.law{color:var(--sec);background:var(--sec-bg)}
+.arrow{align-self:center;display:flex;align-items:center;gap:10px;color:var(--muted);font:12px/1 var(--mono);padding:7px 0}
+.arrow::before,.arrow::after{content:"";width:1.5px;height:20px;background:var(--line)}
+.arrow i{font-style:normal}
+.loop{border:1.5px dashed var(--norm);border-radius:6px;padding:10px 14px;color:var(--norm);font-size:13.5px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+
+/* figura SVG */
+.fig{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px}
+.figscroll{overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:860px;height:auto}
+.fig figcaption{color:var(--muted);font-size:13px;max-width:88ch;margin-top:10px}
+.zone{fill:var(--bg);stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 4}
+.n{fill:var(--surface);stroke:var(--muted);stroke-width:1.3}
+.n-ag{fill:var(--agent-bg);stroke:var(--agent)}
+.n-sec{fill:var(--sec-bg);stroke:var(--sec)}
+.n-ext{fill:var(--ext-bg);stroke:var(--ext);stroke-dasharray:6 4}
+.n-opt{stroke-dasharray:6 4}
+.fig text{text-anchor:middle}
+.t{font:600 13px var(--body);fill:var(--fg)}
+.s{font:400 11px var(--body);fill:var(--muted)}
+.c{font:500 10.5px var(--mono);fill:var(--norm)}
+.l{font:400 11px var(--mono);fill:var(--muted)}
+.fig .l,.fig .z{text-anchor:start}
+.fig text.l[text-anchor="middle"]{text-anchor:middle}
+.z{font:500 11px var(--mono);fill:var(--muted);letter-spacing:.06em}
+.e{fill:none;stroke:var(--muted);stroke-width:1.5;marker-end:url(#a)}
+.e-both{marker-start:url(#a)}
+.e-dash{stroke-dasharray:5 4}
+
+/* tablas */
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:13.5px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font:500 11.5px/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td:first-child{white-space:nowrap;font-weight:600}
+.foot{color:var(--muted);font-size:12.5px;max-width:80ch}
+</style>
+
+</head>
+<body>
+<main>
+  <header>
+    <h1>Arquitectura de Remedia</h1>
+    <p class="lead">Agente que convierte las brechas de una evaluación de privacidad en planes de acción correctiva y los sigue hasta verificar su eficacia. Cada componente muestra la cláusula o el control de ISO/IEC 27701 y de la Ley N.° 29733 que atiende.</p>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--agent-bg);border-color:var(--agent)"></i>Agente (el modelo propone)</span>
+      <span><i class="sw" style="background:var(--bg)"></i>Código determinista (el código decide)</span>
+      <span><i class="sw" style="background:var(--ext-bg);border-color:var(--ext);border-style:dashed"></i>Servicio externo</span>
+      <span><i class="sw" style="background:var(--sec-bg);border-color:var(--sec)"></i>Seguridad de la aplicación</span>
+      <span><span class="chip">cl. 10.2</span> cláusula ISO</span>
+      <span><span class="chip law">Art. 15</span> artículo de la Ley 29733</span>
+    </div>
+  </header>
+
+  <section aria-label="Diagrama de arquitectura">
+    <figure class="fig">
+      <div class="figscroll">
+      <svg viewBox="0 0 1200 720" role="img" aria-label="Arquitectura de Remedia: el usuario entra por Caddy a la interfaz web; el orquestador lanza tres agentes que pasan por un motor de tool use hacia un LLM externo y hacia las herramientas con reglas en código, que leen y escriben en PostgreSQL.">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" style="fill:var(--muted)"/></marker>
+        </defs>
+
+        <!-- zonas -->
+        <rect class="zone" x="225" y="10" width="745" height="700" rx="8"/>
+        <text class="z" x="240" y="32">VPS · DOCKER COMPOSE</text>
+        <rect class="zone" x="380" y="48" width="570" height="500" rx="8"/>
+        <text class="z" x="394" y="64">CONTENEDOR WEB · FLASK + GUNICORN</text>
+
+        <!-- actores y entrada -->
+        <rect class="n" x="20" y="90" width="170" height="60" rx="5"/>
+        <text class="t" x="105" y="112">Oficial de datos</text>
+        <text class="s" x="105" y="130">y responsables de acciones</text>
+
+        <rect class="n" x="20" y="200" width="170" height="60" rx="5"/>
+        <text class="t" x="105" y="221">Informe de Priva</text>
+        <text class="s" x="105" y="237">sección 5: brechas</text>
+        <text class="c" x="105" y="252">9.2 · 5.7</text>
+
+        <!-- Caddy, UI -->
+        <rect class="n n-sec" x="245" y="90" width="100" height="60" rx="5"/>
+        <text class="t" x="295" y="111">Caddy</text>
+        <text class="s" x="295" y="127">TLS + HSTS</text>
+        <text class="c" x="295" y="142">6.7.1.1</text>
+
+        <rect class="n n-sec" x="400" y="90" width="140" height="60" rx="5"/>
+        <text class="t" x="470" y="111">Interfaz web</text>
+        <text class="s" x="470" y="127">login · CSRF</text>
+        <text class="c" x="470" y="142">6.6.1.2 · Art. 16</text>
+
+        <rect class="n" x="600" y="90" width="160" height="60" rx="5"/>
+        <text class="t" x="680" y="111">Orquestador</text>
+        <text class="s" x="680" y="127">flujos + validador</text>
+        <text class="c" x="680" y="142">10.2 · 10.1</text>
+
+        <rect class="n" x="800" y="90" width="130" height="60" rx="5"/>
+        <text class="t" x="865" y="111">Tablero y plan</text>
+        <text class="s" x="865" y="127">HTML · .md</text>
+        <text class="c" x="865" y="142">9.1 · 9.3 · 10.2 f</text>
+
+        <rect class="n" x="400" y="200" width="140" height="60" rx="5"/>
+        <text class="t" x="470" y="221">Importador</text>
+        <text class="s" x="470" y="237">brechas (entrada A1)</text>
+        <text class="c" x="470" y="252">9.2</text>
+
+        <!-- agentes -->
+        <rect class="n n-ag" x="600" y="200" width="100" height="64" rx="5"/>
+        <text class="t" x="650" y="222">Planificador</text>
+        <text class="s" x="650" y="239">plan AC-xx</text>
+        <text class="c" x="650" y="255">10.2 a–c</text>
+
+        <rect class="n n-ag" x="715" y="200" width="100" height="64" rx="5"/>
+        <text class="t" x="765" y="222">Verificador</text>
+        <text class="s" x="765" y="239">dictamina</text>
+        <text class="c" x="765" y="255">10.2 d–e</text>
+
+        <rect class="n n-ag n-opt" x="830" y="200" width="100" height="64" rx="5"/>
+        <text class="t" x="880" y="222">Evaluador</text>
+        <text class="s" x="880" y="239">opcional</text>
+        <text class="c" x="880" y="255">9.2</text>
+
+        <!-- skills, motor, herramientas -->
+        <rect class="n" x="400" y="320" width="150" height="56" rx="5"/>
+        <text class="t" x="475" y="341">skills/</text>
+        <text class="s" x="475" y="356">acciones-correctivas</text>
+        <text class="s" x="475" y="369">evaluacion-pims</text>
+
+        <rect class="n n-ag" x="600" y="320" width="330" height="56" rx="5"/>
+        <text class="t" x="765" y="340">Motor de agentes · bucle de tool use</text>
+        <text class="s" x="765" y="355">motor.py · motor_compat.py</text>
+        <text class="c" x="765" y="369">traza de cada llamada · 6.9.4.1</text>
+
+        <rect class="n" x="600" y="430" width="330" height="64" rx="5"/>
+        <text class="t" x="765" y="451">Herramientas + reglas deterministas</text>
+        <text class="s" x="765" y="468">plazos por riesgo · contención ≤ 7 d · causa válida</text>
+        <text class="c" x="765" y="484">el modelo propone, el código decide · 10.2 a–d</text>
+
+        <!-- datos -->
+        <rect class="n" x="600" y="600" width="330" height="80" rx="5"/>
+        <text class="t" x="765" y="624">PostgreSQL 16</text>
+        <text class="s" x="765" y="642">Ciclo · Brecha · Plan · Acción · Seguimiento · Traza</text>
+        <text class="c" x="765" y="658">10.2 f–g · 7.5 · 6.9.3.1</text>
+        <text class="c" x="765" y="671">sin puerto público · 6.6.2.2</text>
+
+        <!-- LLM -->
+        <rect class="n n-ext" x="1010" y="296" width="170" height="108" rx="5"/>
+        <text class="t" x="1095" y="320">LLM intercambiable</text>
+        <text class="s" x="1095" y="338">Gemini · Claude · Ollama</text>
+        <text class="s" x="1095" y="354">API fuera del Perú</text>
+        <text class="c" x="1095" y="376">A.7.5.1 · A.7.5.2</text>
+        <text class="c" x="1095" y="391">Art. 15</text>
+
+        <!-- flechas -->
+        <path class="e" d="M190 120 H245"/>
+        <text class="l" x="217" y="112" text-anchor="middle">HTTPS</text>
+        <path class="e" d="M345 120 H400"/>
+        <path class="e" d="M540 120 H600"/>
+        <text class="l" x="570" y="112" text-anchor="middle">lanzar</text>
+
+        <path class="e" d="M190 230 H400"/>
+        <text class="l" x="295" y="222" text-anchor="middle">importar .md / pegado</text>
+        <path class="e" d="M470 150 V200"/>
+        <text class="l" x="480" y="171">revisión humana</text>
+        <text class="l" x="480" y="185">A.7.3.10 · Art. 23</text>
+
+        <path class="e e-dash" d="M470 90 V76 H865 V90"/>
+        <text class="l" x="680" y="71" text-anchor="middle">muestra</text>
+
+        <path class="e" d="M680 150 V175 M650 175 H880 M650 175 V200 M765 175 V200 M880 175 V200"/>
+        <path class="e" d="M650 264 V320 M765 264 V320 M880 264 V320"/>
+        <path class="e e-dash" d="M550 348 H600"/>
+        <text class="l" x="575" y="340" text-anchor="middle">prompt</text>
+
+        <path class="e e-both" d="M930 348 H1010"/>
+        <text class="l" x="970" y="340" text-anchor="middle">tool use</text>
+
+        <path class="e e-both" d="M765 376 V430"/>
+        <text class="l" x="775" y="407">llama</text>
+        <path class="e e-both" d="M765 494 V600"/>
+        <text class="l" x="775" y="552">lee / escribe</text>
+
+        <path class="e" d="M400 245 H390 V640 H600"/>
+        <text class="l" x="400" y="632">guarda brechas</text>
+        <path class="e" d="M930 120 H942 V640 H930"/>
+        <text class="l" x="948" y="600">lee</text>
+      </svg>
+      </div>
+      <figcaption>Las flechas continuas son datos o llamadas; las discontinuas son lectura de contexto. Las etiquetas azules son cláusulas de ISO/IEC 27001 y 27701 (cl. 10.2 a–g, 10.1, 9.x); «Art.» es el artículo de la Ley 29733. El estado de cada brecha se confirma a mano antes de planificar. Si un plan es No eficaz, el Verificador lo replantea en la versión +1, y cada ciclo nuevo se compara con los anteriores (reincidencia).</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Cláusulas que atiende</h2>
+    <p class="sub">El núcleo es la cláusula 10.2 de ISO/IEC 27001, heredada por ISO/IEC 27701 (5.8 en la edición 2019, 10.2 en la 2025). La numeración de controles sigue la edición 2019.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Cláusula</th><th>Requisito</th><th>Cómo lo cumple Remedia</th><th>Componente</th></tr></thead>
+      <tbody>
+        <tr><td>10.2 a</td><td>Reaccionar ante la no conformidad</td><td>Contención obligatoria en cada plan, en 7 días o menos si hay exposición diaria o datos sensibles. El tablero mide si fue a tiempo.</td><td>Planificador, validar_plan_datos</td></tr>
+        <tr><td>10.2 b</td><td>Determinar las causas y las no conformidades similares</td><td>5 porqués con categoría, agrupación por causa común, rechazo de causas vacías y detección de reincidencia entre ciclos.</td><td>Planificador, tablero</td></tr>
+        <tr><td>10.2 c</td><td>Implementar las acciones necesarias</td><td>De 1 a 4 acciones con entregable, un solo responsable y plazo según el riesgo.</td><td>Planificador, calculos.py</td></tr>
+        <tr><td>10.2 d</td><td>Revisar la eficacia</td><td>Indicador, meta y fecha de verificación (30 a 90 días). Sin evidencia no se cierra y sin medición no se dictamina.</td><td>Verificador</td></tr>
+        <tr><td>10.2 e</td><td>Cambiar el sistema de gestión si es necesario</td><td>Un plan No eficaz se replantea con una causa raíz distinta y pasa a la versión +1.</td><td>replantear_plan</td></tr>
+        <tr><td>10.2 f, g</td><td>Información documentada de las no conformidades y de los resultados</td><td>Brechas, planes, evidencias, dictámenes, versiones y traza en PostgreSQL.</td><td>models.py, TrazaAgente</td></tr>
+        <tr><td>10.1</td><td>Mejora continua</td><td>Ciclos de remediación comparables entre sí.</td><td>Ciclo, tablero</td></tr>
+        <tr><td>6.1.3 / 5.4.1.3</td><td>Tratamiento de riesgos</td><td>Los planes se numeran AC-01… por riesgo y dependencia.</td><td>Planificador</td></tr>
+        <tr><td>7.5 / 5.5.5</td><td>Información documentada</td><td>Todo el ciclo con trazabilidad y control de acceso.</td><td>PostgreSQL</td></tr>
+        <tr><td>9.1 / 5.7</td><td>Seguimiento y medición</td><td>Cinco indicadores con meta y cronograma.</td><td>Tablero</td></tr>
+        <tr><td>9.2 / 5.7</td><td>Auditoría interna (origen de las NC)</td><td>Entrada A1: brechas del informe de Priva o del agente evaluador.</td><td>Importador, Evaluador</td></tr>
+        <tr><td>9.3 / 5.7</td><td>Revisión por la dirección</td><td>El plan exportado y el tablero son la entrada directa.</td><td>Salidas</td></tr>
+        <tr><td>5.3, 7.2, 7.3</td><td>Roles, competencia y concienciación</td><td>Un responsable por acción; las causas de tipo Personas generan formación con evidencia de asistencia.</td><td>Planificador</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Controles que corrige</h2>
+    <p class="sub">Cada brecha importada conserva sus controles. Cada plan cita la cláusula ISO y el artículo de la ley de los controles que corrige. Son 36 controles de la matriz ISO/IEC 27701 con la Ley 29733.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Dominio</th><th>Controles</th><th>ISO/IEC 27701:2019</th><th>Ley 29733 y Reglamento</th></tr></thead>
+      <tbody>
+        <tr><td>G · Gobierno</td><td class="mono">G1–G8</td><td class="mono">5.2, 5.3, 6.2.1.1, 6.3.1.1, 6.4.2.2, 6.13.1.1, 6.13.1.5, 7.4, A.7.2.5, A.7.2.8</td><td>Art. 9, 16, 28, 29, 34; oficial de datos, incidentes, EIPD, privacidad por diseño</td></tr>
+        <tr><td>L · Licitud e información</td><td class="mono">L1–L4</td><td class="mono">A.7.2.1–A.7.2.4, A.7.3.2, A.7.3.3</td><td>Art. 4, 5, 6, 13, 14, 18</td></tr>
+        <tr><td>D · Derechos ARCO</td><td class="mono">D1–D4</td><td class="mono">A.7.3.1, A.7.3.4–A.7.3.10</td><td>Art. 13, 19–24</td></tr>
+        <tr><td>M · Minimización y ciclo de vida</td><td class="mono">M1–M4</td><td class="mono">A.7.4.1–A.7.4.8</td><td>Art. 7, 8, 9, 16</td></tr>
+        <tr><td>R · Terceros y transferencias</td><td class="mono">R1–R4</td><td class="mono">A.7.2.6, A.7.2.7, A.7.5.1–A.7.5.4, 6.12.1.2</td><td>Art. 11, 15, 18, 28, 30</td></tr>
+        <tr><td>S · Seguridad</td><td class="mono">S1–S4</td><td class="mono">6.4.1.2, 6.6.x, 6.7.1.1, 6.8, 6.9.x, 6.10.2.4, A.7.4.9</td><td>Art. 9, 16, 17</td></tr>
+        <tr><td>E · Encargado</td><td class="mono">E1–E8</td><td class="mono">B.8.2.1–B.8.5.8</td><td>Art. 15, 30</td></tr>
+      </tbody>
+    </table></div>
+    <p class="foot" style="margin-top:12px">Los artículos de la Ley N.° 29733 y del Reglamento (D.S. 016-2024-JUS) deben verificarse en el texto oficial vigente. Fuente: docs/arquitectura.md y docs/cobertura-normativa.md del proyecto. Diagnóstico técnico orientativo; no constituye asesoría legal vinculante.</p>
+  </section>
+</main>
+</body>
+
+</html>
