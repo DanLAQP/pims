@@ -19,12 +19,12 @@
       <div>
         <h1>Consultor CAPA <small class="tenue">· Grupo B6 – Acciones correctivas · UNSA</small></h1>
         <p class="tenue pequeno">Responde con base en los procedimientos, la bitácora CAPA y los registros de
-          docs_para_modelo, y en los planes vivos de Remedia si vincula un ciclo.</p>
+          docs_para_modelo, y en los planes vivos de Remedia: de un ciclo si lo vincula, o de todos si no.</p>
       </div>
       <div class="chat-opciones">
         <label class="pequeno">Ciclo de Remedia
           <select id="ciclo">
-            <option value="">Sin ciclo (solo documentos)</option>
+            <option value="">Todos los ciclos (sin vincular uno)</option>
             {% for e in ciclos %}
               {% set sel = (conv and conv.evaluacion_id == e.id) or (not conv and ciclo_preseleccionado == e.id) %}
               <option value="{{ e.id }}" {% if sel %}selected{% endif %}>#{{ e.id }} · {{ e.organizacion.nombre[:40] }} · {{ e.planes|length }} planes</option>
@@ -81,6 +81,8 @@
         <div class="md">${m.html || esc(m.texto)}</div>
         ${fuentes ? `<div class="fuentes"><span class="tenue">Fuentes consultadas:</span> ${fuentes}</div>` : ""}
         ${herr ? `<details class="herr"><summary>Herramientas usadas (${m.herramientas.length})</summary><ul>${herr}</ul></details>` : ""}
+        ${m.estado === "error" ? `<div class="reintentar"><button type="button" class="primario" data-reintentar="${m.id}">Reintentar</button>
+          <small class="tenue">Repite la misma pregunta (p. ej. después de cambiar la API key o esperar la cuota).</small></div>` : ""}
       </div>`;
     }).join("");
     $m.scrollTop = $m.scrollHeight;
@@ -107,6 +109,16 @@
     if (nueva) history.replaceState(null, "", `/chat/${conv.id}`);
     pintar();
   }
+
+  $m.addEventListener("click", async e => {
+    const id = e.target.dataset && e.target.dataset.reintentar;
+    if (!id) return;
+    e.target.disabled = true;
+    const r = await fetch(`/chat/mensajes/${id}/reintentar`, {method: "POST", headers: {"X-CSRF-Token": CSRF}});
+    const d = await r.json();
+    if (!r.ok) { alert(d.error || "No se pudo reintentar"); e.target.disabled = false; return; }
+    conv = d; pintar();
+  });
 
   document.getElementById("form-chat").addEventListener("submit", e => { e.preventDefault(); if ($t.value.trim()) enviar($t.value.trim()); });
   $t.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); document.getElementById("form-chat").requestSubmit(); } });

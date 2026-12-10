@@ -278,3 +278,6 @@ tbody tr:hover td { background: color-mix(in srgb, var(--primario) 4%, transpare
 .rejilla > button { justify-self: start; margin-bottom: 12px; }
 .complementaria { border-style: dashed; }
 .complementaria > summary .pastilla { margin-left: 4px; }
+
+/* Reintentar una respuesta del chat que falló (cuota 429, modelo saturado…) */
+.reintentar { display: flex; align-items: center; gap: .6rem; margin-top: .7rem; flex-wrap: wrap; }

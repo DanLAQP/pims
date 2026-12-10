@@ -556,6 +556,24 @@ def chat_enviar():
     return jsonify(_conv_json(conv))
 
 
+@bp.route("/chat/mensajes/<int:msg_id>/reintentar", methods=["POST"])
+@login_requerido
+def chat_reintentar(msg_id):
+    """Vuelve a responder la misma pregunta cuando la respuesta falló (p. ej. cuota 429 tras cambiar la API key).
+    Reutiliza el mensaje con error: la conversación queda limpia, sin repetir la pregunta."""
+    from .agentes.chat import responder
+    msg = db.get_or_404(MensajeChat, msg_id)
+    conv = msg.conversacion
+    if msg.rol != "assistant" or msg.estado != "error":
+        return jsonify({"error": "Solo se reintentan respuestas con error."}), 400
+    if any(m.estado in ("pendiente", "procesando") for m in conv.mensajes):
+        return jsonify({"error": "El agente aún está respondiendo."}), 409
+    msg.texto, msg.estado, msg.herramientas, msg.fuentes = "", "pendiente", [], []
+    db.session.commit()
+    lanzar_en_segundo_plano(current_app._get_current_object(), responder, msg.id)
+    return jsonify(_conv_json(conv))
+
+
 @bp.route("/chat/<int:conv_id>/ciclo", methods=["POST"])
 @login_requerido
 def chat_ciclo(conv_id):

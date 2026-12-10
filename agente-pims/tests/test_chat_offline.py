@@ -160,6 +160,15 @@ def main():
     d = cli.post("/chat/enviar", data={"texto": "Otra", "conversacion_id": conv_id},
                  headers={"X-CSRF-Token": "tok"}).get_json()
     assert d["mensajes"][-1]["estado"] == "error" and "429" in d["mensajes"][-1]["texto"]
+    # ---- Reintentar (p. ej. tras cambiar la API key): misma pregunta, sin duplicarla en la conversación
+    fallido = d["mensajes"][-1]["id"]
+    assert cli.post(f"/chat/mensajes/{d['mensajes'][1]['id']}/reintentar",
+                    headers={"X-CSRF-Token": "tok"}).status_code == 400  # una respuesta correcta no se reintenta
+    guion = iter([_resp(texto="Respuesta tras reintentar.")])
+    d = cli.post(f"/chat/mensajes/{fallido}/reintentar", headers={"X-CSRF-Token": "tok"}).get_json()
+    assert d["mensajes"][-1]["id"] == fallido and d["mensajes"][-1]["estado"] == "listo", d["mensajes"][-1]
+    assert d["mensajes"][-1]["texto"] == "Respuesta tras reintentar." and len(d["mensajes"]) == 6
+    assert recibidos[-1][-1]["content"] == "Otra"  # se repitió la misma pregunta
 
     # ---- CSRF, exportación y persistencia
     assert cli.post("/chat/enviar", data={"texto": "x"}).status_code == 400
@@ -167,7 +176,8 @@ def main():
     with app.app_context():
         from app.extensions import db
         conv = db.session.get(Conversacion, conv_id)
-        assert len(conv.mensajes) == 6 and conv.tokens_entrada == 800, (len(conv.mensajes), conv.tokens_entrada)
+        # 4 llamadas de las dos primeras preguntas + 1 del reintento (200 tokens de entrada cada una)
+        assert len(conv.mensajes) == 6 and conv.tokens_entrada == 1000, (len(conv.mensajes), conv.tokens_entrada)
         assert MensajeChat.query.filter_by(estado="pendiente").count() == 0
     print("chat OK: herramientas, fuentes, historial, ciclo vinculado, error del proveedor y escape de HTML")
 
