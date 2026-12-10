@@ -12,8 +12,8 @@ from . import calculos, importador, informe
 from .agentes.orquestador import ejecutar_flujo, ejecutar_verificacion, lanzar_en_segundo_plano
 from .catalogo import DOMINIOS
 from .extensions import db
-from .models import (Control, Evaluacion, Evidencia, Organizacion, PlanAccion, ResultadoControl, SeguimientoPlan,
-                     Tratamiento)
+from .models import (Control, Conversacion, Evaluacion, Evidencia, MensajeChat, Organizacion, PlanAccion,
+                     ResultadoControl, SeguimientoPlan, Tratamiento)
 
 bp = Blueprint("web", __name__)
 EN_CURSO = ("evaluando", "validando", "remediando")
@@ -75,14 +75,23 @@ def logout():
 @bp.route("/")
 @login_requerido
 def inicio():
-    orgs = Organizacion.query.order_by(Organizacion.id.desc()).all()
-    return render_template("inicio.html", orgs=orgs)
+    """Remedia trabaja solo con la UNSA: el inicio es la página de la universidad."""
+    from .cli import organizacion_unsa
+    org = organizacion_unsa()
+    return render_template("org_detalle.html", org=org, n_casillas=len(calculos.casillas_esperadas(org)),
+                           tablero=calculos.tablero)
+
+
+def _solo_unsa():
+    flash("Remedia está configurado exclusivamente para la UNSA (Grupo B6); no se crean otras organizaciones.", "error")
+    return redirect(url_for("web.inicio"))
 
 
 @bp.route("/organizaciones/nueva", methods=["GET", "POST"])
 @login_requerido
 def org_nueva():
-    if request.method == "POST":
+    return _solo_unsa()
+    if request.method == "POST":  # noqa: F841 (formulario genérico conservado, deshabilitado)
         f = request.form
         org = Organizacion(nombre=f["nombre"].strip(), sector=f["sector"].strip(), tamano=f.get("tamano", ""),
                            rol=f.get("rol", "responsable"), alcance=f.get("alcance") or "Toda la organización",
@@ -96,7 +105,8 @@ def org_nueva():
 @bp.route("/organizaciones/demo", methods=["POST"])
 @login_requerido
 def org_demo():
-    """Caso ficticio NovaSalud con las 25 brechas del informe de Priva ya importadas."""
+    """Caso ficticio NovaSalud: deshabilitado, Remedia trabaja solo con la UNSA."""
+    return _solo_unsa()
     from .cli import crear_demo_novasalud, importar_informe_demo
     org = crear_demo_novasalud()
     ev = importar_informe_demo(org)
@@ -104,11 +114,24 @@ def org_demo():
     return redirect(url_for("web.ciclo", ev_id=ev.id))
 
 
+@bp.route("/organizaciones/demo-unsa", methods=["POST"])
+@login_requerido
+def org_demo_unsa():
+    """Nuevo ciclo de la UNSA con los 8 hallazgos de la auditoría AUD-2026-004 (sintético)."""
+    from .cli import importar_informe_unsa, organizacion_unsa
+    ev = importar_informe_unsa(organizacion_unsa())
+    if (dup := _rechazar_duplicado(ev)):
+        return dup
+    flash("Nuevo ciclo con los 8 hallazgos de AUD-2026-004. Revise el estado de cada uno y genere los planes.", "ok")
+    return redirect(url_for("web.ciclo", ev_id=ev.id))
+
+
 @bp.route("/organizaciones/<int:org_id>")
 @login_requerido
 def org_detalle(org_id):
     org = db.get_or_404(Organizacion, org_id)
-    return render_template("org_detalle.html", org=org, n_casillas=len(calculos.casillas_esperadas(org)))
+    return render_template("org_detalle.html", org=org, n_casillas=len(calculos.casillas_esperadas(org)),
+                           tablero=calculos.tablero)
 
 
 @bp.route("/organizaciones/<int:org_id>/eliminar", methods=["POST"])
@@ -189,9 +212,87 @@ def importar(org_id):
               "error")
         return redirect(url_for("web.org_detalle", org_id=org_id))
     ev = _nuevo_ciclo(org, "importado", nombre or "Informe pegado", request.form.get("fecha_inicio"))
+    if "UNSA" in org.nombre:
+        ev.procedimiento, ev.prefijo_capa = calculos.PROC_UNSA, f"CAPA-{date.today():%y}-R"
+        db.session.commit()
     n = importador.importar_brechas(ev, texto)
+    if (dup := _rechazar_duplicado(ev)):
+        return dup
     flash(f"Se importaron {n} brechas. Revise su estado y pulse «Generar planes con Remedia».", "ok")
     return redirect(url_for("web.ciclo", ev_id=ev.id))
+
+
+@bp.route("/organizaciones/<int:org_id>/importar-xlsx", methods=["POST"])
+@login_requerido
+def importar_xlsx(org_id):
+    """Entrada A1 desde los exportes .xlsx del sistema PIMS: auditorías (GB3) o incidentes (GB4)."""
+    from . import importador_xlsx as ix
+    org = db.get_or_404(Organizacion, org_id)
+    destino = url_for("web.org_detalle", org_id=org_id)
+    archivo = request.files.get("archivo_xlsx")
+    if not (archivo and archivo.filename.lower().endswith(".xlsx")):
+        flash("Suba el reporte .xlsx exportado del sistema PIMS (auditorías o incidentes).", "error")
+        return redirect(destino)
+    try:
+        exp = ix.leer_exporte(archivo.read())
+    except Exception as e:  # archivo dañado o no es xlsx
+        flash(f"No se pudo leer el archivo: {e}", "error")
+        return redirect(destino)
+    f = request.form
+    if exp["tipo"] == "auditorias":
+        lista = ix.auditorias(exp)
+        codigo = f.get("auditoria", "").strip().upper() or ix.auditoria_por_defecto(lista)
+        aud = next((a for a in lista if a["codigo"] == codigo), None)
+        if not aud:
+            flash(f"La auditoría {codigo} no está en el reporte. Disponibles: "
+                  + ", ".join(f"{a['codigo']} ({a['hallazgos']})" for a in lista), "error")
+            return redirect(destino)
+        brechas = ix.hallazgos_auditoria(exp, codigo)
+        origen = f"{codigo} – {aud['nombre']} (exporte PIMS {exp['meta'].get('fecha de generación', '')})"
+        otras = [a["codigo"] for a in lista if a["codigo"] != codigo]
+    elif exp["tipo"] == "incidentes":
+        brechas = ix.hallazgos_incidentes(exp, solo_abiertos=bool(f.get("solo_abiertos")),
+                                          solo_datos_personales=bool(f.get("solo_datos_personales")))
+        codigo, otras = "", []
+        origen = f"Reporte de incidentes GB4 (exporte PIMS {exp['meta'].get('fecha de generación', '')})"
+    else:
+        flash("El archivo no es un reporte de auditorías ni de incidentes del PIMS.", "error")
+        return redirect(destino)
+    if not brechas:
+        flash("El reporte no tiene hallazgos que importar con los filtros elegidos.", "error")
+        return redirect(destino)
+    ev = _nuevo_ciclo(org, "importado", origen[:300], f.get("fecha_inicio"))
+    if f.get("aplicar_gb6"):
+        ev.procedimiento, ev.prefijo_capa = calculos.PROC_UNSA, ix.prefijo_capa(codigo)
+        db.session.commit()
+    n = ix.crear_brechas(ev, brechas)
+    if (dup := _rechazar_duplicado(ev)):
+        return dup
+    flash(f"Se importaron {n} hallazgos de {codigo or 'incidentes'}"
+          + (f" (el reporte también trae: {', '.join(otras[:6])}{'…' if len(otras) > 6 else ''})" if otras else "")
+          + ". Revise su estado y pulse «Generar planes con Remedia».", "ok")
+    return redirect(url_for("web.ciclo", ev_id=ev.id))
+
+
+def _firma(ev) -> frozenset:
+    return frozenset((r.codigo, " ".join((r.hallazgo or "").split())) for r in ev.resultados)
+
+
+def _rechazar_duplicado(ev):
+    """Si el ciclo recién importado tiene exactamente los mismos hallazgos que otro de la organización y el usuario
+    no marcó «importar de todos modos», se descarta y se devuelve la redirección con el aviso."""
+    if request.form.get("confirmar_duplicado"):
+        return None
+    firma = _firma(ev)
+    previo = next((e for e in ev.organizacion.evaluaciones if e.id != ev.id and _firma(e) == firma), None)
+    if not previo or not firma:
+        return None
+    db.session.delete(ev)
+    db.session.commit()
+    flash(f"Ese reporte ya se importó en el ciclo #{previo.id} ({previo.informe_origen or previo.origen}, "
+          f"{len(previo.planes)} planes). No se creó un ciclo nuevo; si de verdad quiere repetirlo, marque "
+          "«Importar aunque ya exista».", "error")
+    return redirect(url_for("web.ciclo", ev_id=previo.id))
 
 
 def _nuevo_ciclo(org, origen, informe_origen="", fecha_txt=None):
@@ -216,7 +317,10 @@ def evaluar(org_id):
     if not org.tratamientos:
         flash("El evaluador necesita el inventario de tratamientos.", "error")
         return redirect(url_for("web.org_detalle", org_id=org_id))
-    ev = _nuevo_ciclo(org, "evaluador", "Agente evaluador (skill evaluacion-pims)")
+    ev = _nuevo_ciclo(org, "evaluador", "Autoevaluación PIMS – agente evaluador (skill evaluacion-pims)")
+    if "UNSA" in org.nombre:
+        ev.procedimiento, ev.prefijo_capa = calculos.PROC_UNSA, f"CAPA-{date.today():%y}-AE-R"
+        db.session.commit()
     lanzar_en_segundo_plano(current_app._get_current_object(), ejecutar_flujo, ev.id)
     return redirect(url_for("web.ciclo", ev_id=ev.id))
 
@@ -255,7 +359,9 @@ def ciclo(ev_id):
     return render_template("ciclo.html", ev=ev, en_curso=ev.estado in EN_CURSO, refrescar=activo,
                            brechas=informe.brechas_ordenadas(ev), t=calculos.tablero(ev),
                            fecha_limite=calculos.fecha_limite, vencido=calculos.plan_vencido, hoy=date.today(),
-                           cronograma=informe.cronograma(ev))
+                           cronograma=informe.cronograma(ev), rag=calculos.rag_plan,
+                           unsa=calculos.es_unsa(ev), pasos_gb6=calculos.PASOS_GB6,
+                           presupuesto_plan=calculos.presupuesto_plan)
 
 
 @bp.route("/evaluaciones/<int:ev_id>")
@@ -280,6 +386,27 @@ def descargar_informe(ev_id, fmt):
 @login_requerido
 def descargar_plan(ev_id, fmt):
     return _documento(ev_id, fmt, informe.plan_acciones, "plan-acciones-correctivas")
+
+
+@bp.route("/ciclos/<int:ev_id>/escalamiento.<fmt>")
+@login_requerido
+def descargar_escalamiento(ev_id, fmt):
+    return _documento(ev_id, fmt, informe.comunicacion_escalamiento, "escalamiento-rectorado")
+
+
+@bp.route("/ciclos/<int:ev_id>/escalamientos", methods=["POST"])
+@login_requerido
+def revisar_escalamientos(ev_id):
+    """Paso 7 de GB6-PRC-NC-01: recalcula el semáforo y escala a Rectorado todo plan en ROJO (regla en código)."""
+    from .agentes.orquestador import revisar_escalamientos as revisar
+    ev = db.get_or_404(Evaluacion, ev_id)
+    if not calculos.es_unsa(ev):
+        flash("Este ciclo no aplica el procedimiento GB6-PRC-NC-01.", "error")
+    else:
+        nuevos = revisar(ev)
+        flash(f"Escalados a Rectorado: {', '.join(nuevos)}." if nuevos
+              else "No hay planes en ROJO pendientes de escalar.", "ok")
+    return redirect(url_for("web.ciclo", ev_id=ev_id) + "#planes")
 
 
 def _documento(ev_id, fmt, generador, nombre):
@@ -349,10 +476,115 @@ def api_ciclo(ev_id):
 @bp.route("/arquitectura")
 @login_requerido
 def arquitectura():
-    return send_from_directory(current_app.static_folder, "arquitectura.html")
+    """Diagramas de los entregables 2 y 3 (copiados por scripts/render_diagramas.py a static/diagramas)."""
+    vista = request.args.get("vista", "arquitectura")
+    if vista not in ("arquitectura", "estructura"):
+        vista = "arquitectura"
+    return render_template("arquitectura.html", vista=vista, ancho=2400 if vista == "arquitectura" else 1700)
 
 
 @bp.route("/controles")
 @login_requerido
 def controles():
     return render_template("controles.html", controles=Control.query.order_by(Control.bloque, Control.id).all())
+
+
+# ---------------------------------------------------------------- chat del Consultor CAPA
+PREGUNTAS_SUGERIDAS = [
+    "¿Qué pasos sigue la UNSA para tratar una no conformidad según GB6-PRC-NC-01?",
+    "¿Cuántas CAPAs de AUD-2026-004 están vencidas y cuánto presupuesto comprometen?",
+    "¿Qué CAPAs tiene a cargo Tesorería y en qué estado están?",
+    "Analiza la causa raíz de la reincidencia de las cuentas TES-GEN-01/02 con 5 porqués.",
+    "¿Qué causas registradas en la bitácora no cumplen el criterio de causa raíz sistémica?",
+    "¿Cuándo se debe escalar una CAPA a Rectorado y qué se acordó en noviembre de 2026?",
+    "¿Qué CAPAs 2024–2025 resultaron no eficaces en el muestreo y por qué?",
+    "¿Qué prioridades de cierre recomiendas antes de la recertificación de diciembre de 2026?",
+]
+
+
+def _conv_json(conv):
+    return {"id": conv.id, "titulo": conv.titulo, "ciclo": conv.evaluacion_id,
+            "procesando": any(m.estado in ("pendiente", "procesando") for m in conv.mensajes),
+            "tokens": {"entrada": conv.tokens_entrada or 0, "salida": conv.tokens_salida or 0},
+            "mensajes": [dict(m.to_dict(), html=_md_seguro(m.texto) if m.rol == "assistant" else None)
+                         for m in conv.mensajes]}
+
+
+def _md_seguro(texto):
+    """Markdown del agente a HTML, escapando primero cualquier HTML que traiga el texto."""
+    from markupsafe import escape
+    return md.markdown(str(escape(texto or "")), extensions=["tables", "sane_lists"])
+
+
+@bp.route("/chat")
+@bp.route("/chat/<int:conv_id>")
+@login_requerido
+def chat(conv_id=None):
+    from . import conocimiento
+    convs = Conversacion.query.order_by(Conversacion.id.desc()).limit(40).all()
+    conv = db.get_or_404(Conversacion, conv_id) if conv_id else None
+    ciclos = Evaluacion.query.order_by(Evaluacion.id.desc()).limit(30).all()
+    return render_template("chat.html", convs=convs, conv=conv, ciclos=ciclos, sugeridas=PREGUNTAS_SUGERIDAS,
+                           kb=conocimiento.base().resumen(), estado_inicial=_conv_json(conv) if conv else None,
+                           ciclo_preseleccionado=request.args.get("ciclo", type=int))
+
+
+@bp.route("/chat/enviar", methods=["POST"])
+@login_requerido
+def chat_enviar():
+    """Crea (si hace falta) la conversación, guarda la pregunta y lanza al agente en segundo plano."""
+    from .agentes.chat import responder, titulo_de
+    texto = (request.form.get("texto") or "").strip()[:4000]
+    conv_id = request.form.get("conversacion_id", type=int)
+    if not texto:
+        return jsonify({"error": "Escriba una pregunta."}), 400
+    if conv_id:
+        conv = db.get_or_404(Conversacion, conv_id)
+        if any(m.estado in ("pendiente", "procesando") for m in conv.mensajes):
+            return jsonify({"error": "El agente aún está respondiendo la pregunta anterior."}), 409
+    else:
+        ciclo = request.form.get("ciclo_id", type=int)
+        conv = Conversacion(titulo=titulo_de(texto), evaluacion_id=ciclo if ciclo and db.session.get(
+            Evaluacion, ciclo) else None)
+        db.session.add(conv)
+        db.session.commit()
+    db.session.add(MensajeChat(conversacion_id=conv.id, rol="user", texto=texto))
+    pendiente = MensajeChat(conversacion_id=conv.id, rol="assistant", estado="pendiente")
+    db.session.add(pendiente)
+    db.session.commit()
+    lanzar_en_segundo_plano(current_app._get_current_object(), responder, pendiente.id)
+    return jsonify(_conv_json(conv))
+
+
+@bp.route("/chat/<int:conv_id>/ciclo", methods=["POST"])
+@login_requerido
+def chat_ciclo(conv_id):
+    conv = db.get_or_404(Conversacion, conv_id)
+    ciclo = request.form.get("ciclo_id", type=int)
+    conv.evaluacion_id = ciclo if ciclo and db.session.get(Evaluacion, ciclo) else None
+    db.session.commit()
+    return jsonify(_conv_json(conv))
+
+
+@bp.route("/chat/<int:conv_id>/eliminar", methods=["POST"])
+@login_requerido
+def chat_eliminar(conv_id):
+    conv = db.get_or_404(Conversacion, conv_id)
+    db.session.delete(conv)
+    db.session.commit()
+    return redirect(url_for("web.chat"))
+
+
+@bp.route("/chat/<int:conv_id>/exportar.json")
+@login_requerido
+def chat_exportar(conv_id):
+    from .agentes.chat import exportar_json
+    conv = db.get_or_404(Conversacion, conv_id)
+    return Response(exportar_json(conv), mimetype="application/json",
+                    headers={"Content-Disposition": f"attachment; filename=chat-capa-{conv.id}.json"})
+
+
+@bp.route("/api/chat/<int:conv_id>")
+@login_requerido
+def api_chat(conv_id):
+    return jsonify(_conv_json(db.get_or_404(Conversacion, conv_id)))

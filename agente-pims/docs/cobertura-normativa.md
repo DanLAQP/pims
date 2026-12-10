@@ -66,7 +66,7 @@ La matriz completa está en `/controles` dentro de la aplicación y en `skills/e
 | Control | ISO/IEC 27701 / Ley 29733 | Implementación |
 |---------|---------------------------|----------------|
 | Control de acceso | 6.6.1.2, 6.6.2.1 · Art. 16 | Login obligatorio, comparación de credenciales en tiempo constante, cookie de sesión HttpOnly/SameSite y CSRF en todos los POST |
-| Cifrado en tránsito | 6.7.1.1, A.7.4.9 · Art. 16 | Caddy con TLS automático y HSTS (perfil `https`); `SESSION_COOKIE_SECURE=true` |
+| Cifrado en tránsito | 6.7.1.1, A.7.4.9 · Art. 16 | Nginx con TLS de Let's Encrypt (certbot) y HSTS; `SESSION_COOKIE_SECURE=true` |
 | Mínimo privilegio | 6.6.2.2 | El contenedor corre con un usuario sin privilegios y PostgreSQL no publica puertos |
 | Registros de eventos | 6.9.4.1 | Traza de cada llamada al modelo y de cada herramienta, más el log de acceso de Gunicorn |
 | Gestión de secretos | 6.7.1.1, 6.10.2.4 · Art. 17 | Claves en `.env` (excluido de Git y de la imagen) |

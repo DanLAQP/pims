@@ -138,6 +138,10 @@ def plan_acciones(ev) -> str:
          f"| Fecha de inicio del plan | {inicio.isoformat()} |",
          f"| Brechas recibidas | NC: {cont['NC']} · P: {cont['P']} · SE: {cont['SE']} |",
          f"| Planes generados | {len(planes)} (contención inmediata en {len(con_contencion)}) |",
+         *([f"| Procedimiento interno | {calculos.PROC_UNSA} (8 pasos; semáforo RAG y escalamiento a Rectorado) |",
+            f"| Presupuesto total | S/ {t['presupuesto']:,} |",
+            f"| Semáforo RAG | ROJO {t['rag']['ROJO']} · ÁMBAR {t['rag']['ÁMBAR']} · VERDE {t['rag']['VERDE']} |"]
+           if calculos.es_unsa(ev) else []),
          "| Generado por | Remedia (agente de acciones correctivas) |", "", AVISO_PLAN, "",
          "## 1. Resumen",
          f"- Planes por horizonte: 0–3 meses {hor['Alto']} · 3–6 meses {hor['Medio']} · 6–12 meses {hor['Bajo']}",
@@ -159,11 +163,15 @@ def plan_acciones(ev) -> str:
               "| Campo | Detalle |", "|---|---|",
               f"| Brechas / controles | {', '.join(b.codigo for b in p.brechas)} · {', '.join(controles)} |",
               f"| Riesgo | {p.riesgo} |", f"| Estado | {p.estado} |",
+              *([f"| Semáforo RAG | {calculos.rag_plan(p)[0]} – {_c(calculos.rag_plan(p)[1])} |",
+                 f"| NC similares (paso 3) | {_c(p.nc_similares) or '—'} |",
+                 f"| Reincidencia de | {_c(p.reincidencia_de) or 'No'} |"] if calculos.es_unsa(ev) else []),
               f"| Causa raíz | {p.causa_categoria}: {_c(p.causa)} |",
               "| Porqués | " + " ".join(f"{i}. {_c(q)}" for i, q in enumerate(p.porques or [], 1)) + " |",
               f"| Contención | {_c(p.contencion)} |",
               "| Acciones | " + "<br>".join(f"{_c(a.descripcion)} – {_c(a.responsable)} – {fecha(a.plazo_dias)}"
-                                           f" ({a.estado})" for a in p.acciones) + " |",
+                                           + (f" – S/ {a.presupuesto:,}" if a.presupuesto is not None else "")
+                                           + f" ({a.estado})" for a in p.acciones) + " |",
               "| Evidencia de cierre | " + "<br>".join(_c(a.evidencia_presentada or a.evidencia_cierre)
                                                      for a in p.acciones) + " |",
               f"| Verificación de eficacia | Indicador: {_c(p.indicador)} · Meta: {_c(p.meta)} · "
@@ -172,6 +180,11 @@ def plan_acciones(ev) -> str:
               "| Estado esperado del control | C |",
               f"| Referencias | ISO/IEC 27701 {'; '.join(refs_iso) or '—'} · Ley 29733 {'; '.join(refs_ley) or '—'} |",
               f"| Depende de | {_c(p.dependencias) or '—'} |"]
+        if calculos.es_unsa(ev):
+            L.append(f"| Presupuesto (paso 4) | S/ {calculos.presupuesto_plan(p):,} |")
+            L.append(f"| Cambios al SGPI (paso 8) | {_c(p.cambios_sgpi) or '—'} |")
+            if p.escalado:
+                L.append(f"| Escalado a Rectorado (paso 7) | {p.escalado.isoformat()} · {_c(p.escalamiento)} |")
         if p.dictamen:
             L.append(f"| Último dictamen | {_c(p.dictamen)} |")
         for h in p.historial or []:
@@ -193,12 +206,50 @@ def plan_acciones(ev) -> str:
           f"| Vencidas | {len(t['vencidas'])}{' (' + ', '.join(t['vencidas']) + ')' if t['vencidas'] else ''} | 0 |",
           f"| Contención a tiempo | {pct(t['contencion_a_tiempo'])} | 100 % |",
           f"| Reincidencia | {len(t['reincidencia'])}{' (' + ', '.join(t['reincidencia']) + ')' if t['reincidencia'] else ''} | 0 |",
+          *([f"| Semáforo ROJO | {t['rag']['ROJO']} | 0 |",
+             f"| Escaladas a Rectorado | {len(t['escaladas'])}{' (' + ', '.join(t['escaladas']) + ')' if t['escaladas'] else ''}"
+             f" · pendientes de escalar: {len(t['por_escalar'])} | Todo ROJO escalado |",
+             f"| Presupuesto comprometido | S/ {t['presupuesto']:,} | — |"] if calculos.es_unsa(ev) else []),
           "", "## 6. Limitaciones y supuestos",
           "- Las causas raíz fueron planteadas por un agente de IA a partir del informe; confirmarlas es la primera "
           "acción de cada plan.",
           "- Los dictámenes de cierre y eficacia del agente verificador dependen de la evidencia registrada por los "
           "responsables y deben ser revisados por el oficial de datos personales.",
           "- Los plazos legales deben verificarse en el Reglamento D.S. 016-2024-JUS vigente."]
+    return "\n".join(L) + "\n"
+
+
+def comunicacion_escalamiento(ev) -> str:
+    """Paso 7 de GB6-PRC-NC-01: comunicación al Rectorado de los planes en ROJO (sale del sistema, no del modelo)."""
+    from datetime import date
+    hoy = date.today()
+    rojos = [p for p in sorted(ev.planes, key=lambda p: p.codigo) if calculos.rag_plan(p, hoy)[0] == "ROJO"]
+    t = calculos.tablero(ev)
+    L = ["# Comunicación de escalamiento al Rectorado", f"## {calculos.PROC_UNSA} · paso 7", "",
+         "| Campo | Valor |", "|---|---|",
+         f"| Organización | {_c(ev.organizacion.nombre)} |",
+         f"| Origen | {_c(ev.informe_origen) or f'Ciclo #{ev.id}'} |",
+         f"| Fecha | {hoy.isoformat()} |",
+         "| De | Oficina de Seguridad de la Información (OSI) / Oficial de Datos Personales |",
+         "| Para | Rectorado (con copia al Comité de Seguridad y Privacidad) |",
+         f"| Semáforo del ciclo | ROJO {t['rag']['ROJO']} · ÁMBAR {t['rag']['ÁMBAR']} · VERDE {t['rag']['VERDE']} |", "",
+         "## 1. Planes en ROJO",
+         "| Plan | NC | Responsable | Motivo | Presupuesto | Escalado |", "|---|---|---|---|---|---|"]
+    for p in rojos:
+        resp = ", ".join(sorted({a.responsable for a in p.acciones})) or "—"
+        L.append(f"| {p.codigo} | {', '.join(b.codigo for b in p.brechas)} | {_c(resp)} | "
+                 f"{_c(calculos.rag_plan(p, hoy)[1])} | S/ {calculos.presupuesto_plan(p):,} | "
+                 f"{p.escalado.isoformat() if p.escalado else 'pendiente'} |")
+    if not rojos:
+        L.append("| — | — | — | No hay planes en ROJO | — | — |")
+    L += ["", "## 2. Decisiones solicitadas",
+          "- Confirmar responsables y asignar recursos a los planes en ROJO.",
+          "- Fijar nueva fecha de compromiso (máximo 30 días) y exigir evidencia en la bitácora GB6-REG-NC-01.",
+          "- Para planes «No eficaz», aprobar el replanteamiento con nueva causa raíz.", "",
+          "## 3. Seguimiento",
+          "- La OSI reportará el avance en el tablero GB8-KPI-TAB-01 y en la siguiente revisión por la dirección.",
+          "- El semáforo lo calcula el sistema con reglas fijas: ROJO = vencida, contención fuera de plazo, "
+          "verificación de eficacia vencida o no eficaz."]
     return "\n".join(L) + "\n"
 
 

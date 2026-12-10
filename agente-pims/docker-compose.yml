@@ -21,30 +21,16 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-pims}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-pims}
+      CONOCIMIENTO_DIR: /app/docs_para_modelo
+    volumes:
+      # Base documental del chat (Grupo B6): solo lectura, se actualiza sin reconstruir la imagen
+      - ../docs/docs_para_modelo:/app/docs_para_modelo:ro
     depends_on:
       db:
         condition: service_healthy
     ports:
-      # En el VPS deje 127.0.0.1 y publique con Caddy (perfil https) o con su proxy.
+      # Solo en 127.0.0.1: Nginx del VPS publica la app por HTTPS (deploy/nginx/remedia.conf).
       - "127.0.0.1:${WEB_PORT:-8000}:8000"
-
-  caddy:
-    image: caddy:2-alpine
-    profiles: ["https"]
-    restart: unless-stopped
-    environment:
-      DOMAIN: ${DOMAIN:-localhost}
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - web
 
 volumes:
   pgdata:
-  caddy_data:
-  caddy_config:

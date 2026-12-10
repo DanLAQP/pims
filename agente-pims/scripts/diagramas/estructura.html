@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<style>
+  :root { --azul:#1f3a5f; --gb6:#e8710a; --gb6f:#fff2e3; --gris:#5d6575; --linea:#9fb3cc; }
+  * { box-sizing:border-box; }
+  body { margin:0; width:1700px; background:#f4f7fb; font:17px/1.35 "Segoe UI", system-ui, sans-serif; color:#1d2330; padding:30px 40px 24px; }
+  h1 { margin:0; font-size:40px; color:var(--azul); letter-spacing:.5px; }
+  h1 span { color:var(--gb6); }
+  .sub { color:var(--gris); margin:6px 0 10px; font-size:18px; }
+  .leyenda { display:flex; gap:26px; margin:0 0 18px; font-size:15.5px; }
+  .leyenda span { display:inline-flex; gap:8px; align-items:center; }
+  .sw { width:24px; height:16px; border-radius:4px; border:2px solid #b9c9dd; background:#fff; display:inline-block; }
+  .sw.gb6 { border-color:var(--gb6); background:var(--gb6f); } .sw.nuevo { background:#e6f4ea; border-color:#1e8e3e; }
+  .grid { display:grid; grid-template-columns:820px 1fr; gap:26px; }
+  .arbol { font-family:Consolas, "Cascadia Mono", monospace; font-size:17.5px; background:#fff; border:2px solid #c9d6e6; border-radius:14px; padding:18px 20px; }
+  .n { position:relative; padding:3px 0 3px 0; white-space:nowrap; }
+  .n .r { color:#7f8ea3; }
+  .n b { color:#152238; }
+  .n .d { color:var(--gris); font-family:"Segoe UI", sans-serif; font-size:14px; margin-left:8px; }
+  .n.gb6 b { background:var(--gb6f); border:1.5px solid var(--gb6); border-radius:6px; padding:0 6px; }
+  .n.nuevo b::after, .n.gb6.nuevo b::after { content:"NUEVO"; font:700 10.5px "Segoe UI"; color:#fff; background:#1e8e3e; border-radius:4px; padding:1px 5px; margin-left:6px; vertical-align:2px; }
+  .tag { font:800 11px "Segoe UI"; color:#fff; background:var(--gb6); border-radius:4px; padding:1px 6px; margin-left:6px; vertical-align:2px; }
+  .tarjetas { display:flex; flex-direction:column; gap:12px; }
+  .t { display:grid; grid-template-columns:58px 1fr; gap:14px; background:#fff; border:2px solid #c9d6e6; border-radius:14px; padding:12px 14px; align-items:start; box-shadow:0 2px 6px rgba(31,58,95,.06); }
+  .t.gb6 { border-color:var(--gb6); background:linear-gradient(90deg,#fff7ee,#fff); }
+  .ic { width:58px; height:58px; border-radius:12px; background:var(--azul); color:#fff; display:flex; align-items:center; justify-content:center; font-size:28px; }
+  .t.gb6 .ic { background:var(--gb6); }
+  .t h3 { margin:0 0 4px; font-size:19px; color:#152238; }
+  .t h3 code { font-size:17px; }
+  .t ul { margin:0; padding-left:18px; font-size:14.8px; color:#333; }
+  .t li { margin:1px 0; }
+  .pie { margin-top:16px; display:flex; justify-content:space-between; color:var(--gris); font-size:14px; border-top:2px solid #d7e1ee; padding-top:10px; }
+</style></head>
+<body>
+<h1>ESTRUCTURA DEL PROYECTO · <span>GRUPO B6 – ACCIONES CORRECTIVAS</span></h1>
+<div class="sub">Sistema multiagente PIMS ISO/IEC 27701:2025 · UNSA (caso sintético) · repositorio <b>PIMS/</b> organizado según la convención de proyectos de Claude Code</div>
+<div class="leyenda">
+  <span><i class="sw gb6"></i> Pertenece al Grupo B6 (Acciones Correctivas)</span>
+  <span><i class="sw"></i> Común / otros grupos / fases previas</span>
+  <span><i class="sw nuevo"></i> Agregado en esta fase (chat, caso UNSA, base documental)</span>
+</div>
+<div class="grid">
+<div class="arbol">
+  <div class="n"><b>📁 PIMS/</b></div>
+  <div class="n gb6 nuevo"><span class="r">├── </span><b>CLAUDE.md</b><span class="d">contexto del proyecto, comandos y reglas</span></div>
+  <div class="n gb6 nuevo"><span class="r">├── </span><b>.claude/agents/consultor-capa.md</b><span class="d">subagente de desarrollo</span></div>
+  <div class="n"><span class="r">├── </span><b>📁 docs/</b></div>
+  <div class="n gb6 nuevo"><span class="r">│   ├── </span><b>📁 docs_para_modelo/</b><span class="tag">GB6</span><span class="d">base documental del agente</span></div>
+  <div class="n gb6"><span class="r">│   │   ├── </span><b>1_Procedimientos_y_registros_GB6/</b><span class="d">PRC-NC, REG-CAPA, MEJ</span></div>
+  <div class="n"><span class="r">│   │   ├── </span><b>2_Entradas_de_no_conformidades/</b><span class="d">GB1 · GB3 · GB4 · GB8</span></div>
+  <div class="n"><span class="r">│   │   ├── </span><b>3_Procedimientos_relacionados/</b><span class="d">GB2 · GB4 · GB8</span></div>
+  <div class="n gb6"><span class="r">│   │   ├── </span><b>4_Registros_sinteticos_UNSA_llenados/</b><span class="d">bitácora, formulario, acta…</span></div>
+  <div class="n"><span class="r">│   │   ├── </span><b>5_Exportes_del_sistema_PIMS/</b><span class="d">auditorías, incidentes, riesgos</span></div>
+  <div class="n gb6"><span class="r">│   │   ├── </span><b>6_Skill_y_criterios_del_agente/</b></div>
+  <div class="n gb6"><span class="r">│   │   ├── </span><b>texto/</b><span class="d">28 documentos indexados (RAG)</span></div>
+  <div class="n gb6"><span class="r">│   │   └── </span><b>datos/capas_unsa.json</b><span class="d">18 CAPAs · 8 hallazgos</span></div>
+  <div class="n"><span class="r">│   ├── </span><b>📁 GestionDocumental/</b><span class="d">documentos GB1–GB8 (fuente)</span></div>
+  <div class="n"><span class="r">│   └── </span><b>📁 incidents_…/</b><span class="d">exportes del sistema PIMS</span></div>
+  <div class="n gb6"><span class="r">├── </span><b>📁 acciones-correctivas/</b><span class="tag">GB6</span><span class="d">skill: SKILL.md · criterios · plantilla</span></div>
+  <div class="n"><span class="r">├── </span><b>📁 evaluacion-pims/</b><span class="d">skill de la fase previa (Priva)</span></div>
+  <div class="n gb6"><span class="r">├── </span><b>📁 agente-pims/</b><span class="tag">GB6</span><span class="d">aplicación Remedia</span></div>
+  <div class="n gb6"><span class="r">│   ├── </span><b>📁 app/agentes/</b></div>
+  <div class="n gb6"><span class="r">│   │   ├── </span><b>orquestador.py</b><span class="d">flujos 10.2 a–c y d–e</span></div>
+  <div class="n gb6"><span class="r">│   │   ├── </span><b>herramientas.py</b><span class="d">planificador · verificador · buscar_nc_similares</span></div>
+  <div class="n gb6 nuevo"><span class="r">│   │   ├── </span><b>chat.py</b><span class="d">Consultor CAPA</span></div>
+  <div class="n"><span class="r">│   │   └── </span><b>motor.py · motor_compat.py</b><span class="d">Claude · Gemini</span></div>
+  <div class="n gb6"><span class="r">│   ├── </span><b>app/calculos.py</b><span class="d">policy-as-code · GB6-PRC-NC-01 · RAG</span></div>
+  <div class="n gb6 nuevo"><span class="r">│   ├── </span><b>app/conocimiento.py</b><span class="d">índice BM25</span></div>
+  <div class="n gb6 nuevo"><span class="r">│   ├── </span><b>app/importador_xlsx.py</b><span class="d">auditorías GB3 · incidentes GB4</span></div>
+  <div class="n"><span class="r">│   ├── </span><b>app/models.py · routes.py · importador.py</b></div>
+  <div class="n gb6"><span class="r">│   ├── </span><b>app/templates/</b><span class="d">ciclo.html · chat.html</span></div>
+  <div class="n gb6"><span class="r">│   ├── </span><b>📁 skills/</b><span class="d">copia empaquetada en la imagen</span></div>
+  <div class="n gb6 nuevo"><span class="r">│   ├── </span><b>📁 scripts/</b><span class="d">preparar docs · corrida UNSA · diagramas · capturas</span></div>
+  <div class="n gb6"><span class="r">│   ├── </span><b>📁 tests/</b><span class="d">6 suites offline (sin API)</span></div>
+  <div class="n"><span class="r">│   └── </span><b>Dockerfile · docker-compose.yml · deploy/nginx/ · .env.example</b></div>
+  <div class="n gb6 nuevo"><span class="r">└── </span><b>📁 entregables/</b><span class="d">1 zip · 2 y 3 jpg · 4 docx</span></div>
+</div>
+
+<div class="tarjetas">
+  <div class="t gb6"><div class="ic">📄</div><div><h3><code>CLAUDE.md</code> y <code>.claude/agents/</code></h3><ul>
+    <li>Se carga al abrir la sesión de Claude Code: visión, estructura, comandos y reglas.</li>
+    <li>Subagente <b>consultor-capa</b>: responde como el chat usando docs_para_modelo (pruebas sin cuota de Gemini).</li></ul></div></div>
+  <div class="t gb6"><div class="ic">🗂</div><div><h3><code>docs/docs_para_modelo/</code></h3><ul>
+    <li>Documentos y registros con los que trabaja el agente, llenados con datos sintéticos de la UNSA.</li>
+    <li><code>texto/</code> lo indexa el chat; <code>datos/capas_unsa.json</code> da cifras exactas.</li>
+    <li>Se regenera con <code>scripts/preparar_docs_para_modelo.py</code>.</li></ul></div></div>
+  <div class="t gb6"><div class="ic">⚡</div><div><h3>Skill <code>acciones-correctivas/</code></h3><ul>
+    <li>6 pasos: contención, 5 porqués, acciones, evidencia, eficacia y tablero.</li>
+    <li>Es el system prompt del Planificador y del Verificador; criterios en <code>referencias/</code>.</li></ul></div></div>
+  <div class="t gb6"><div class="ic">👥</div><div><h3>Agentes <code>app/agentes/</code></h3><ul>
+    <li><b>Planificador</b> (cl. 10.2 a–c), <b>Verificador</b> (d–e) y <b>Consultor CAPA</b> (chat).</li>
+    <li>El orquestador coordina, valida y aplica salidas seguras; motor de modelo intercambiable.</li></ul></div></div>
+  <div class="t gb6"><div class="ic">⚙</div><div><h3>Reglas en código: <code>calculos.py</code></h3><ul>
+    <li>Bloquea causa «error humano», plazos fuera de riesgo, cierre sin evidencia y eficacia sin medición; en la UNSA exige presupuesto, NC similares y cambios al SGPI, y escala a Rectorado todo plan en ROJO.</li></ul></div></div>
+  <div class="t"><div class="ic">🧪</div><div><h3><code>tests/</code> y <code>scripts/</code></h3><ul>
+    <li>Pruebas de extremo a extremo con modelo simulado: caso UNSA, chat, planificación y verificación.</li>
+    <li>Scripts de entregables: diagramas a JPG y capturas del chat a DOCX.</li></ul></div></div>
+  <div class="t"><div class="ic">🐳</div><div><h3>Despliegue</h3><ul>
+    <li>Docker Compose: web (Flask + Gunicorn), PostgreSQL 16; Nginx del VPS publica por HTTPS.</li>
+    <li>Secretos en <code>.env</code> (no se sube); la base documental se monta en solo lectura.</li></ul></div></div>
+</div>
+</div>
+<div class="pie"><span>Grupo B6 – Acciones Correctivas · UNSA (caso sintético) · Diciembre 2026</span><span>Referencia: estructura de proyecto de Claude Code (CLAUDE.md · .claude/ · skills · agents)</span></div>
+</body></html>

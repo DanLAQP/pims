@@ -196,7 +196,17 @@ def listar_brechas(ctx):
     orden = {"Alto": 0, "Medio": 1, "Bajo": 2}
     brechas = sorted((r for r in ev.resultados if r.estado in calculos.BRECHAS),
                      key=lambda r: (orden.get(r.riesgo, 3), r.control_id))
+    procedimiento = None
+    if calculos.es_unsa(ev):
+        procedimiento = {
+            "codigo": calculos.PROC_UNSA, "pasos": [f"{n}. {t} ({r})" for n, t, r in calculos.PASOS_GB6],
+            "exige": ["presupuesto_soles en cada acción (paso 4)",
+                      "nc_similares: revisión de NC similares y reincidencias con buscar_nc_similares (paso 3)",
+                      "reincidencia_de: código de la CAPA anterior si la NC reincide (paso 3)",
+                      "cambios_sgpi: documentos del SGPI a actualizar (paso 8)"],
+            "codigo_planes": f"{ev.prefijo_capa or 'AC-'}01, {ev.prefijo_capa or 'AC-'}02…"}
     return {"organizacion": ev.organizacion.to_dict(), "indice_global": ev.indice_global,
+            "procedimiento_interno": procedimiento,
             "origen": ev.origen, "informe_origen": ev.informe_origen,
             "fecha_inicio": str(ev.fecha_inicio),
             "brechas": [{"codigo": r.codigo, "controles": r.controles,
@@ -213,7 +223,7 @@ def listar_brechas(ctx):
 def crear_plan(ctx, tipo: str, titulo: str, brechas: list, acciones: list, indicador: str, meta: str,
                verificacion_dias: int, metodo: str = "", causa_categoria: str = "", causa: str = "",
                porques: list | None = None, contencion: str = "", contencion_dias: int | None = None,
-               dependencias: str = ""):
+               dependencias: str = "", nc_similares: str = "", reincidencia_de: str = "", cambios_sgpi: str = ""):
     ev = _ev(ctx)
     codigos = {r.codigo: r for r in ev.resultados}
     sel = [codigos[c] for c in brechas if c in codigos]
@@ -228,23 +238,70 @@ def crear_plan(ctx, tipo: str, titulo: str, brechas: list, acciones: list, indic
     orden = {"Alto": 0, "Medio": 1, "Bajo": 2}
     riesgo = min((r.riesgo for r in sel if r.riesgo), key=lambda x: orden[x], default="Bajo")
     errores = calculos.validar_plan_datos(riesgo, causa_categoria, causa, porques, contencion, contencion_dias,
-                                          acciones, indicador, meta, verificacion_dias, tipo)
+                                          acciones, indicador, meta, verificacion_dias, tipo, ev.procedimiento or "",
+                                          nc_similares, cambios_sgpi)
     if errores:
         return _error("El plan no cumple las reglas de calidad.", errores=errores, riesgo_calculado=riesgo)
 
-    plan = PlanAccion(evaluacion_id=ev.id, codigo=f"AC-{len(ev.planes) + 1:02d}", tipo=tipo, titulo=titulo,
+    plan = PlanAccion(evaluacion_id=ev.id, codigo=calculos.siguiente_codigo(ev), tipo=tipo, titulo=titulo,
                       riesgo=riesgo, causa_categoria=causa_categoria or None, causa=causa, porques=porques or [],
                       contencion=contencion, contencion_dias=contencion_dias, indicador=indicador, meta=meta,
-                      metodo=metodo, verificacion_dias=verificacion_dias, dependencias=dependencias)
+                      metodo=metodo, verificacion_dias=verificacion_dias, dependencias=dependencias,
+                      nc_similares=nc_similares, reincidencia_de=(reincidencia_de or "")[:60],
+                      cambios_sgpi=cambios_sgpi)
     plan.brechas = sel
     for a in acciones:
         plan.acciones.append(Accion(descripcion=a["descripcion"], responsable=a["responsable"],
-                                    plazo_dias=a["plazo_dias"], evidencia_cierre=a["evidencia_cierre"]))
+                                    plazo_dias=a["plazo_dias"], evidencia_cierre=a["evidencia_cierre"],
+                                    presupuesto=a.get("presupuesto_soles")))
     db.session.add(plan)
     db.session.commit()
     cob = calculos.validar_cobertura_plan(ev)
     return {"ok": True, "codigo": plan.codigo, "riesgo": riesgo,
+            "rag": calculos.rag_plan(plan)[0], "presupuesto_soles": calculos.presupuesto_plan(plan),
             "pendientes": {"sin_plan": cob["brechas_sin_plan"], "se_sin_verificacion": cob["se_sin_verificacion"]}}
+
+
+def buscar_nc_similares(ctx, consulta: str):
+    """Paso 3 de GB6-PRC-NC-01: busca NC/CAPAs anteriores parecidas en los registros de la base documental."""
+    from .. import conocimiento
+    kb = conocimiento.base()
+    registros = ("GB6-REG", "GB6-INF-EFI", "GB6-FOR", "GB6-PLN", "audits_", "incidents_", "GB4-REG-INC")
+    hallados = [r for r in kb.buscar(consulta, 12) if r["documento"].startswith(registros)][:6]
+    capas = kb.consultar_capas(texto=consulta)["capas"][:6] if kb.capas else []
+    historico = [m for m in kb.capas.get("muestra_eficacia", [])
+                 if any(t in calculos._norm(f"{m['tema']} {m['observacion']}") for t in calculos._norm(consulta).split()
+                        if len(t) > 4)]
+    return {"planes_remedia_anteriores": _planes_anteriores(ctx, consulta),
+            "fragmentos": [{"documento": h["documento"], "fragmento": h["fragmento"][:600]} for h in hallados],
+            "capas_bitacora": [{k: c[k] for k in ("capa", "hallazgo", "accion", "causa_registrada", "estado", "vinculo")}
+                               for c in capas],
+            "capas_cerradas_verificadas": historico,
+            "nota": "Si una CAPA anterior (de la bitácora o un plan de Remedia de otro ciclo) trató el mismo problema, "
+                    "la NC es una reincidencia: indique su código en reincidencia_de y explique en nc_similares por qué "
+                    "la acción anterior no eliminó la causa."}
+
+
+def _planes_anteriores(ctx, consulta: str, limite: int = 5) -> list[dict]:
+    """Planes de Remedia de OTROS ciclos de la misma organización que comparten términos con la consulta."""
+    ev = _ev(ctx) if ctx.evaluacion_id else None
+    terminos = {t for t in calculos._norm(consulta).split() if len(t) > 3}
+    if not terminos:
+        return []
+    q = PlanAccion.query.join(Evaluacion).filter(PlanAccion.evaluacion_id != (ev.id if ev else 0))
+    if ev:
+        q = q.filter(Evaluacion.organizacion_id == ev.organizacion_id)
+    puntuados = []
+    for p in q.all():
+        texto = calculos._norm(" ".join([p.titulo or "", p.causa or "", " ".join(b.hallazgo or "" for b in p.brechas)]))
+        n = sum(1 for t in terminos if t in texto)
+        if n:
+            puntuados.append((n, p))
+    puntuados.sort(key=lambda x: (-x[0], -x[1].id))
+    return [{"codigo": p.codigo, "ciclo": p.evaluacion_id, "origen": p.evaluacion.informe_origen, "titulo": p.titulo,
+             "hallazgos": [f"{b.codigo}: {(b.hallazgo or '')[:150]}" for b in p.brechas], "causa": p.causa,
+             "estado": p.estado, "semaforo_rag": calculos.rag_plan(p)[0], "dictamen": p.dictamen,
+             "coincidencias": n} for n, p in puntuados[:limite]]
 
 
 def ver_cobertura(ctx):
@@ -265,7 +322,9 @@ _ACCION = {"type": "object", "properties": {
     "descripcion": {"type": "string", "description": "Entregable verificable"},
     "responsable": {"type": "string", "description": "Un solo rol"},
     "plazo_dias": {"type": "integer", "description": "Días desde el inicio del plan"},
-    "evidencia_cierre": {"type": "string"}},
+    "evidencia_cierre": {"type": "string"},
+    "presupuesto_soles": {"type": "integer", "description": "Costo estimado en soles (0 = recursos internos). "
+                                                             "Obligatorio con el procedimiento GB6-PRC-NC-01"}},
     "required": ["descripcion", "responsable", "plazo_dias", "evidencia_cierre"]}
 
 HERRAMIENTAS_REMEDIADOR = [
@@ -287,9 +346,19 @@ HERRAMIENTAS_REMEDIADOR = [
                     "acciones": {"type": "array", "items": _ACCION},
                     "indicador": {"type": "string"}, "meta": {"type": "string"}, "metodo": {"type": "string"},
                     "verificacion_dias": {"type": "integer", "description": "30–90 días después del cierre"},
-                    "dependencias": {"type": "string", "description": "p. ej. 'AC-01'"}},
+                    "dependencias": {"type": "string", "description": "p. ej. 'AC-01'"},
+                    "nc_similares": {"type": "string", "description": "Paso 3 GB6: NC/CAPAs anteriores revisadas y "
+                                                                       "conclusión"},
+                    "reincidencia_de": {"type": "string", "description": "Código de la CAPA anterior si reincide"},
+                    "cambios_sgpi": {"type": "string", "description": "Paso 8 GB6: documentos del SGPI a actualizar"}},
                  "required": ["tipo", "titulo", "brechas", "acciones", "indicador", "meta", "verificacion_dias"]},
                 crear_plan),
+    Herramienta("buscar_nc_similares",
+                "Paso 3 de GB6-PRC-NC-01: busca no conformidades y CAPAs anteriores parecidas (bitácora, histórico, "
+                "muestreo de eficacia, incidentes y auditorías) para detectar reincidencias.",
+                {"type": "object", "properties": {"consulta": {"type": "string",
+                                                               "description": "Tema de la NC, p. ej. 'cuentas genéricas tesorería'"}},
+                 "required": ["consulta"]}, buscar_nc_similares),
     Herramienta("ver_cobertura", "Indica qué brechas aún no tienen plan.",
                 {"type": "object", "properties": {}}, ver_cobertura),
     Herramienta("finalizar_plan", "Cierra el plan con un resumen (causas más frecuentes, dependencia crítica).",
@@ -316,6 +385,7 @@ def ver_plan(ctx):
     inicio = p.evaluacion.fecha_inicio or date.today()
     return {
         "codigo": p.codigo, "tipo": p.tipo, "titulo": p.titulo, "riesgo": p.riesgo, "estado_actual": p.estado,
+        "semaforo_rag": calculos.rag_plan(p)[0], "procedimiento": p.evaluacion.procedimiento or None,
         "version": p.version, "fecha_inicio_plan": str(inicio), "hoy": str(date.today()),
         "brechas": [{"codigo": b.codigo, "controles": b.controles, "hallazgo": b.hallazgo} for b in p.brechas],
         "causa_raiz": {"categoria": p.causa_categoria, "causa": p.causa, "porques": p.porques},
@@ -378,6 +448,9 @@ def dictaminar_plan(ctx, estado: str, fundamento: str):
         p.fecha_eficacia, p.medicion = seg.fecha, seg.medicion
     seg.estado_resultante, seg.dictamen = estado, fundamento
     db.session.commit()
+    if calculos.es_unsa(p.evaluacion) and calculos.rag_plan(p)[0] == "ROJO" and not p.escalado:
+        from .orquestador import escalar_plan
+        escalar_plan(p, calculos.rag_plan(p)[1])
     siguiente = ("Replantee el análisis con replantear_plan (cl. 10.2: repetir el análisis de causa)."
                  if estado == "No eficaz" else "Dictamen registrado.")
     return {"ok": True, "estado": estado, "siguiente_paso": siguiente}
@@ -390,7 +463,10 @@ def replantear_plan(ctx, causa_categoria: str, causa: str, porques: list, conten
     if p.estado != "No eficaz":
         return _error("Solo se replantea un plan dictaminado como No eficaz.")
     errores = calculos.validar_plan_datos(p.riesgo, causa_categoria, causa, porques, contencion, contencion_dias,
-                                          acciones, indicador, meta, verificacion_dias, "correctiva")
+                                          acciones, indicador, meta, verificacion_dias, "correctiva",
+                                          p.evaluacion.procedimiento or "",
+                                          p.nc_similares or f"Reincidencia interna: versión {p.version} no eficaz",
+                                          p.cambios_sgpi or "Ninguno")
     if calculos._norm(causa).strip() == calculos._norm(p.causa).strip():
         errores.append("La nueva causa raíz no puede ser idéntica a la anterior: esa acción ya demostró no ser eficaz.")
     if errores:
@@ -412,7 +488,8 @@ def replantear_plan(ctx, causa_categoria: str, causa: str, porques: list, conten
     p.acciones.clear()
     for a in acciones:
         p.acciones.append(Accion(descripcion=a["descripcion"], responsable=a["responsable"],
-                                 plazo_dias=a["plazo_dias"] + desfase, evidencia_cierre=a["evidencia_cierre"]))
+                                 plazo_dias=a["plazo_dias"] + desfase, evidencia_cierre=a["evidencia_cierre"],
+                                 presupuesto=a.get("presupuesto_soles")))
     db.session.commit()
     return {"ok": True, "codigo": p.codigo, "version": p.version, "estado": p.estado}
 

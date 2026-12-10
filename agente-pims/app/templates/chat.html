@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block titulo %}Consultor CAPA · Remedia{% endblock %}
+{% block contenido %}
+<div class="chat-app {% if request.args.get('captura') %}captura{% endif %}">
+  <aside class="chat-lista">
+    <a class="boton primario" href="{{ url_for('web.chat') }}">+ Nueva consulta</a>
+    <p class="tenue pequeno">Base documental: {{ kb.documentos }} documentos · {{ kb.fragmentos }} fragmentos ·
+      {{ kb.capas }} CAPAs (docs_para_modelo)</p>
+    {% for c in convs %}
+      <a class="chat-item {% if conv and c.id == conv.id %}activo{% endif %}" href="{{ url_for('web.chat', conv_id=c.id) }}">
+        {{ c.titulo }}<small>#{{ c.id }}{% if c.evaluacion_id %} · ciclo #{{ c.evaluacion_id }}{% endif %}</small></a>
+    {% else %}
+      <p class="tenue pequeno">Aún no hay conversaciones.</p>
+    {% endfor %}
+  </aside>
+
+  <section class="chat-panel">
+    <div class="chat-cabecera">
+      <div>
+        <h1>Consultor CAPA <small class="tenue">· Grupo B6 – Acciones correctivas · UNSA</small></h1>
+        <p class="tenue pequeno">Responde con base en los procedimientos, la bitácora CAPA y los registros de
+          docs_para_modelo, y en los planes vivos de Remedia si vincula un ciclo.</p>
+      </div>
+      <div class="chat-opciones">
+        <label class="pequeno">Ciclo de Remedia
+          <select id="ciclo">
+            <option value="">Sin ciclo (solo documentos)</option>
+            {% for e in ciclos %}
+              {% set sel = (conv and conv.evaluacion_id == e.id) or (not conv and ciclo_preseleccionado == e.id) %}
+              <option value="{{ e.id }}" {% if sel %}selected{% endif %}>#{{ e.id }} · {{ e.organizacion.nombre[:40] }} · {{ e.planes|length }} planes</option>
+            {% endfor %}
+          </select>
+        </label>
+        {% if conv %}
+          <a class="boton" href="{{ url_for('web.chat_exportar', conv_id=conv.id) }}">Exportar</a>
+          <form method="post" action="{{ url_for('web.chat_eliminar', conv_id=conv.id) }}" class="en-linea"
+                onsubmit="return confirm('¿Eliminar esta conversación?')">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <button class="peligro">Eliminar</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <div id="mensajes" class="chat-mensajes" aria-live="polite"></div>
+
+    <div id="sugeridas" class="sugeridas" {% if conv %}hidden{% endif %}>
+      <p class="tenue pequeno">Preguntas sugeridas</p>
+      {% for q in sugeridas %}<button type="button" class="chip">{{ q }}</button>{% endfor %}
+    </div>
+
+    <form id="form-chat" class="chat-entrada">
+      <textarea id="texto" rows="2" maxlength="4000" placeholder="Pregunte sobre no conformidades, CAPAs, causa raíz, eficacia o escalamiento…" required></textarea>
+      <button id="enviar" class="primario">Enviar</button>
+    </form>
+    <p class="tenue pequeno">Datos sintéticos del caso académico UNSA. El agente puede equivocarse: verifique las
+      fuentes citadas. No ingrese datos personales de titulares.</p>
+  </section>
+</div>
+
+<script>
+(() => {
+  const CSRF = {{ csrf_token|tojson }};
+  let conv = {{ estado_inicial|tojson }};
+  const $m = document.getElementById("mensajes"), $t = document.getElementById("texto"),
+        $b = document.getElementById("enviar"), $s = document.getElementById("sugeridas"),
+        $c = document.getElementById("ciclo");
+  let sondeo = null;
+
+  const esc = s => (s || "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+  function pintar() {
+    if (!conv) { $m.innerHTML = '<div class="chat-vacio tenue">Escriba una pregunta o elija una sugerida.</div>'; return; }
+    $m.innerHTML = conv.mensajes.map(m => {
+      if (m.rol === "user") return `<div class="burbuja usuario"><div class="quien">Grupo B6</div>${esc(m.texto).replace(/\n/g, "<br>")}</div>`;
+      if (m.estado === "pendiente" || m.estado === "procesando")
+        return `<div class="burbuja agente"><div class="quien">Consultor CAPA</div><span class="pensando">Consultando documentos y bitácora…</span></div>`;
+      const fuentes = (m.fuentes || []).map(f => `<span class="pastilla">${esc(f)}</span>`).join(" ");
+      const herr = (m.herramientas || []).map(h => `<li><code>${esc(h.nombre)}</code> ${esc(JSON.stringify(h.entrada))}${h.error ? ' <b class="peligro">error</b>' : ''}</li>`).join("");
+      return `<div class="burbuja agente ${m.estado === "error" ? "error" : ""}"><div class="quien">Consultor CAPA</div>
+        <div class="md">${m.html || esc(m.texto)}</div>
+        ${fuentes ? `<div class="fuentes"><span class="tenue">Fuentes consultadas:</span> ${fuentes}</div>` : ""}
+        ${herr ? `<details class="herr"><summary>Herramientas usadas (${m.herramientas.length})</summary><ul>${herr}</ul></details>` : ""}
+      </div>`;
+    }).join("");
+    $m.scrollTop = $m.scrollHeight;
+    const ocupado = conv.procesando;
+    $b.disabled = ocupado; $b.textContent = ocupado ? "Respondiendo…" : "Enviar";
+    if (ocupado && !sondeo) sondeo = setInterval(refrescar, 2000);
+    if (!ocupado && sondeo) { clearInterval(sondeo); sondeo = null; }
+  }
+
+  async function refrescar() {
+    const r = await fetch(`/api/chat/${conv.id}`);
+    if (r.ok) { conv = await r.json(); pintar(); }
+  }
+
+  async function enviar(texto) {
+    const f = new FormData();
+    f.append("texto", texto);
+    if (conv) f.append("conversacion_id", conv.id); else f.append("ciclo_id", $c.value);
+    $b.disabled = true;
+    const r = await fetch("{{ url_for('web.chat_enviar') }}", {method: "POST", body: f, headers: {"X-CSRF-Token": CSRF}});
+    const d = await r.json();
+    if (!r.ok) { alert(d.error || "No se pudo enviar"); $b.disabled = false; return; }
+    const nueva = !conv; conv = d; $t.value = ""; $s.hidden = true;
+    if (nueva) history.replaceState(null, "", `/chat/${conv.id}`);
+    pintar();
+  }
+
+  document.getElementById("form-chat").addEventListener("submit", e => { e.preventDefault(); if ($t.value.trim()) enviar($t.value.trim()); });
+  $t.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); document.getElementById("form-chat").requestSubmit(); } });
+  document.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => enviar(b.textContent)));
+  $c.addEventListener("change", async () => {
+    if (!conv) return;
+    const f = new FormData(); f.append("ciclo_id", $c.value);
+    const r = await fetch(`/chat/${conv.id}/ciclo`, {method: "POST", body: f, headers: {"X-CSRF-Token": CSRF}});
+    if (r.ok) { conv = await r.json(); pintar(); }
+  });
+  pintar();
+})();
+</script>
+{% endblock %}

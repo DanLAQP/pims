@@ -10,7 +10,9 @@ log = logging.getLogger(__name__)
 
 # Valores por defecto SQL para filas existentes (los defaults de SQLAlchemy son del lado de Python)
 DEFAULTS = {"origen": "'evaluador'", "informe_origen": "''", "controles_txt": "''", "tratamiento_txt": "''",
-            "version": "1", "medicion": "''", "dictamen": "''", "historial": "'[]'", "evidencia_presentada": "''"}
+            "version": "1", "medicion": "''", "dictamen": "''", "historial": "'[]'", "evidencia_presentada": "''",
+            "procedimiento": "''", "prefijo_capa": "''", "nc_similares": "''", "reincidencia_de": "''",
+            "cambios_sgpi": "''", "escalamiento": "''"}
 
 
 def migrar():
@@ -27,6 +29,11 @@ def migrar():
                     defecto = f" DEFAULT {DEFAULTS[col.name]}" if col.name in DEFAULTS else ""
                     con.execute(text(f'ALTER TABLE {tabla.name} ADD COLUMN {col.name} {tipo}{defecto}'))
                     log.info("Migración: %s.%s agregado", tabla.name, col.name)
+                elif (db.engine.dialect.name == "postgresql" and getattr(col.type, "length", None)
+                      and getattr(existentes[col.name]["type"], "length", None)
+                      and existentes[col.name]["type"].length < col.type.length):
+                    con.execute(text(f"ALTER TABLE {tabla.name} ALTER COLUMN {col.name} TYPE VARCHAR({col.type.length})"))
+                    log.info("Migración: %s.%s ampliado a %s", tabla.name, col.name, col.type.length)
                 elif col.nullable and not existentes[col.name]["nullable"] and db.engine.dialect.name == "postgresql":
                     con.execute(text(f"ALTER TABLE {tabla.name} ALTER COLUMN {col.name} DROP NOT NULL"))
                     log.info("Migración: %s.%s ahora admite nulos", tabla.name, col.name)

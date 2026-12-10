@@ -9,12 +9,14 @@
 </head>
 <body>
 <header class="barra">
-  <a class="marca" href="{{ url_for('web.inicio') }}">Remedia <small>Acciones correctivas PIMS · ISO/IEC 27701 · Ley 29733</small></a>
+  <a class="marca" href="{{ url_for('web.inicio') }}">Remedia <small>Acciones correctivas · Grupo B6 · UNSA</small></a>
   {% if session.usuario %}
   <nav>
-    <a href="{{ url_for('web.inicio') }}">Organizaciones</a>
-    <a href="{{ url_for('web.controles') }}">Matriz de controles</a>
-    <a href="{{ url_for('web.arquitectura') }}">Arquitectura</a>
+    {% set ep = request.endpoint or '' %}
+    <a href="{{ url_for('web.inicio') }}" class="{{ 'activo' if ep in ('web.inicio', 'web.org_detalle', 'web.ciclo', 'web.traza') }}">UNSA · Ciclos</a>
+    <a href="{{ url_for('web.chat') }}" class="{{ 'activo' if ep.startswith('web.chat') }}">Chat CAPA</a>
+    <a href="{{ url_for('web.controles') }}" class="{{ 'activo' if ep == 'web.controles' }}" title="Catálogo de la autoevaluación (ISO/IEC 27701:2019)">Matriz de controles</a>
+    <a href="{{ url_for('web.arquitectura') }}" class="{{ 'activo' if ep == 'web.arquitectura' }}">Arquitectura</a>
     <form method="post" action="{{ url_for('web.logout') }}" class="en-linea">
       <input type="hidden" name="csrf" value="{{ csrf_token }}">
       <button class="enlace">Salir</button>
@@ -28,6 +30,6 @@
   {% endwith %}
   {% block contenido %}{% endblock %}
 </main>
-<footer>Propuesta técnica orientativa; no constituye asesoría legal vinculante.</footer>
+<footer>Remedia · Grupo B6 – Acciones Correctivas · SGPI UNSA (ISO/IEC 27701:2025 · Ley N.° 29733) · datos sintéticos · propuesta técnica orientativa, no constituye asesoría legal vinculante.</footer>
 </body>
 </html>

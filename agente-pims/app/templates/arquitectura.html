@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}Arquitectura · Remedia{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div>
+    <a class="volver" href="{{ url_for('web.inicio') }}">← Volver al inicio</a>
+    <h1>Arquitectura del sistema</h1>
+    <p class="tenue">Diagramas de los entregables 2 y 3 · lo resaltado en naranja pertenece al Grupo B6 (Acciones Correctivas).</p>
+  </div>
+  <div class="acciones">
+    <div class="segmentado">
+      <a class="{{ 'activo' if vista == 'arquitectura' }}" href="{{ url_for('web.arquitectura', vista='arquitectura') }}">Arquitectura técnica</a>
+      <a class="{{ 'activo' if vista == 'estructura' }}" href="{{ url_for('web.arquitectura', vista='estructura') }}">Estructura del proyecto</a>
+    </div>
+    <a class="boton" href="{{ url_for('static', filename='diagramas/' ~ vista ~ '.html') }}" target="_blank" rel="noopener">Abrir a tamaño completo ↗</a>
+  </div>
+</div>
+<div class="lienzo-diagrama tarjeta" id="lienzo" data-ancho="{{ ancho }}">
+  <iframe id="diagrama" src="{{ url_for('static', filename='diagramas/' ~ vista ~ '.html') }}" title="Diagrama de {{ vista }}" scrolling="no"></iframe>
+</div>
+<script>
+  // Escala el diagrama (ancho fijo de 2400/1700 px) al ancho disponible, sin barras de desplazamiento.
+  (function () {
+    const lienzo = document.getElementById("lienzo"), marco = document.getElementById("diagrama");
+    const ancho = +lienzo.dataset.ancho;
+    function ajustar() {
+      const doc = marco.contentDocument;
+      if (!doc || !doc.body) return;
+      const alto = doc.documentElement.scrollHeight;
+      const escala = Math.min(1, (lienzo.clientWidth - 2) / ancho);
+      marco.style.width = ancho + "px";
+      marco.style.height = alto + "px";
+      marco.style.transform = "scale(" + escala + ")";
+      lienzo.style.height = Math.ceil(alto * escala) + "px";
+    }
+    marco.addEventListener("load", ajustar);
+    window.addEventListener("resize", ajustar);
+  })();
+</script>
+{% endblock %}

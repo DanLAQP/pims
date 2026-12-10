@@ -105,7 +105,7 @@ def importar_brechas(evaluacion, texto: str) -> int:
     for n, f in enumerate(filas, 1):
         ids = [c for c in PATRON_CONTROL.findall(f.get("control", "")) if c in validos]
         codigo = (f.get("codigo") or "").strip()
-        if not re.match(r"^[A-Za-z]{0,3}\d+$", codigo):
+        if not re.match(r"^[A-Za-z]{0,3}-?\d+$", codigo):  # B1, H-01
             codigo = f"B{n}"
         trat = PATRON_TRAT.search(f["brecha"]) or PATRON_TRAT.search(f.get("control", ""))
         riesgo = _riesgo(f.get("riesgo", ""))

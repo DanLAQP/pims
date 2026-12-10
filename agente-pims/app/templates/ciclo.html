@@ -3,12 +3,14 @@
 {% block contenido %}
 <div class="cabecera">
   <div>
-    <h1>Ciclo de remediación #{{ ev.id }} · {{ ev.organizacion.nombre }}</h1>
+    <a class="volver" href="{{ url_for('web.inicio') }}">← Ciclos de la UNSA</a>
+    <h1>Ciclo de remediación #{{ ev.id }}</h1>
     <p class="tenue">Origen: {{ ev.informe_origen or ev.origen }} · Inicio del plan: {{ ev.fecha_inicio }} · Estado: <b>{{ ev.estado }}</b>
       {% if ev.fase_detalle %}— {{ ev.fase_detalle }}{% endif %}</p>
   </div>
   <div class="acciones">
     <a class="boton" href="{{ url_for('web.traza', ev_id=ev.id) }}">Traza de los agentes</a>
+    <a class="boton" href="{{ url_for('web.chat', ciclo=ev.id) }}">Consultar este ciclo en el chat</a>
     {% if ev.planes %}
       <a class="boton" href="{{ url_for('web.descargar_plan', ev_id=ev.id, fmt='html') }}">Plan de acción</a>
       <a class="boton" href="{{ url_for('web.descargar_plan', ev_id=ev.id, fmt='md') }}">.md</a>
@@ -60,6 +62,25 @@
   <div class="kpi"><span>Contención a tiempo</span><b>{{ t.contencion_a_tiempo if t.contencion_a_tiempo is not none else '—' }}{% if t.contencion_a_tiempo is not none %} %{% endif %}</b><small>{{ t.contenciones.a_tiempo }}/{{ t.contenciones.requeridas }} en ≤ 7 días</small></div>
   <div class="kpi {{ 'rojo' if t.reincidencia else '' }}"><span>Reincidencia</span><b>{{ t.reincidencia|length }}</b><small>{{ t.reincidencia|join(', ') or 'meta 0' }}</small></div>
 </section>
+{% if unsa %}
+<section class="kpis">
+  <div class="kpi {{ 'rojo' if t.rag['ROJO'] else 'verde' }}"><span>Semáforo ROJO</span><b>{{ t.rag['ROJO'] }}</b><small>vencida · no eficaz · contención tardía</small></div>
+  <div class="kpi"><span>ÁMBAR</span><b>{{ t.rag['ÁMBAR'] }}</b><small>en curso dentro de plazo</small></div>
+  <div class="kpi verde"><span>VERDE</span><b>{{ t.rag['VERDE'] }}</b><small>eficacia verificada</small></div>
+  <div class="kpi"><span>Presupuesto</span><b>S/ {{ '{:,}'.format(t.presupuesto) }}</b><small>paso 4 · GB6-PRC-NC-01</small></div>
+  <div class="kpi {{ 'rojo' if t.por_escalar else '' }}"><span>Escaladas a Rectorado</span><b>{{ t.escaladas|length }}</b><small>{% if t.por_escalar %}pendientes: {{ t.por_escalar|join(', ') }}{% else %}{{ t.escaladas|join(', ') or 'sin ROJO' }}{% endif %}</small></div>
+</section>
+<section class="tarjeta">
+  <h2>Procedimiento {{ t.procedimiento }} (UNSA)</h2>
+  <ol class="pasos-gb6">{% for n, paso, quien in pasos_gb6 %}<li><b>{{ paso }}</b> <span class="tenue">· {{ quien }}</span></li>{% endfor %}</ol>
+  <form method="post" action="{{ url_for('web.revisar_escalamientos', ev_id=ev.id) }}" class="en-linea">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <button class="primario">Revisar semáforo y escalar ROJO a Rectorado</button>
+    <a href="{{ url_for('web.descargar_escalamiento', ev_id=ev.id, fmt='html') }}">Comunicación de escalamiento (HTML)</a> ·
+    <a href="{{ url_for('web.descargar_escalamiento', ev_id=ev.id, fmt='md') }}">.md</a>
+  </form>
+</section>
+{% endif %}
 
 <div class="dos-col">
   <section class="tarjeta">
@@ -106,17 +127,26 @@
     <summary><b>{{ p.codigo }}</b> {{ p.titulo }} <span class="riesgo {{ p.riesgo }}">{{ p.riesgo }}</span>
       <span class="pastilla gris">{{ p.tipo }}</span> <span class="pastilla est-{{ p.estado|replace(' ','-') }}">{{ p.estado }}</span>
       {% if p.version > 1 %}<span class="pastilla">v{{ p.version }}</span>{% endif %}
-      {% if vencido(p, hoy) %}<span class="pastilla rojo">vencido</span>{% endif %}</summary>
+      {% if vencido(p, hoy) %}<span class="pastilla rojo">vencido</span>{% endif %}
+      {% if unsa %}{% set sem = rag(p, hoy) %}<span class="pastilla rag-{{ sem[0] }}" title="{{ sem[1] }}">{{ sem[0] }}</span>
+      {% if p.escalado %}<span class="pastilla rojo">escalado {{ p.escalado }}</span>{% endif %}{% endif %}</summary>
     <p><b>Brechas:</b> {% for b in p.brechas %}{{ b.codigo }} ({{ b.controles }}){% if not loop.last %}, {% endif %}{% endfor %}
       {% if p.causa %}<br><b>Causa raíz ({{ p.causa_categoria }}):</b> {{ p.causa }}{% endif %}
       {% if p.contencion %}<br><b>Contención{% if p.contencion_dias %} (≤ {{ p.contencion_dias }} d){% endif %}:</b> {{ p.contencion }}
         {% if p.contencion_ejecutada %}<span class="pastilla verde">ejecutada {{ p.contencion_ejecutada }}</span>{% endif %}{% endif %}
-      {% if p.dependencias %}<br><b>Depende de:</b> {{ p.dependencias }}{% endif %}</p>
+      {% if p.dependencias %}<br><b>Depende de:</b> {{ p.dependencias }}{% endif %}
+      {% if unsa %}
+        {% if p.nc_similares %}<br><b>NC similares (paso 3):</b> {{ p.nc_similares }}{% endif %}
+        {% if p.reincidencia_de %}<br><b>Reincidencia de:</b> <span class="pastilla rojo">{{ p.reincidencia_de }}</span>{% endif %}
+        <br><b>Presupuesto (paso 4):</b> S/ {{ '{:,}'.format(presupuesto_plan(p)) }} · <b>Semáforo:</b> {{ rag(p, hoy)[1] }}
+        {% if p.cambios_sgpi %}<br><b>Cambios al SGPI (paso 8):</b> {{ p.cambios_sgpi }}{% endif %}
+        {% if p.escalado %}<br><b>Escalado a Rectorado ({{ p.escalado }}):</b> {{ p.escalamiento }}{% endif %}
+      {% endif %}</p>
     {% if p.porques %}<ol class="porques">{% for q in p.porques %}<li>{{ q }}</li>{% endfor %}</ol>{% endif %}
     <div class="tabla-scroll"><table>
-      <thead><tr><th>Acción</th><th>Responsable</th><th>Fecha límite</th><th>Evidencia esperada</th><th>Estado</th></tr></thead>
+      <thead><tr><th>Acción</th><th>Responsable</th><th>Fecha límite</th>{% if unsa %}<th>Presupuesto</th>{% endif %}<th>Evidencia esperada</th><th>Estado</th></tr></thead>
       <tbody>{% for a in p.acciones %}
-        <tr><td>{{ a.descripcion }}</td><td>{{ a.responsable }}</td><td>{{ fecha_limite(p, a) }}</td>
+        <tr><td>{{ a.descripcion }}</td><td>{{ a.responsable }}</td><td>{{ fecha_limite(p, a) }}</td>{% if unsa %}<td>{{ 'S/ {:,}'.format(a.presupuesto) if a.presupuesto is not none else '—' }}</td>{% endif %}
           <td>{{ a.evidencia_cierre }}{% if a.evidencia_presentada %}<br><small class="verde-txt">✔ {{ a.evidencia_presentada }}</small>{% endif %}</td>
           <td>{{ a.estado }}</td></tr>
       {% endfor %}</tbody></table></div>

@@ -1,0 +1,2 @@
+# Opcional: servidor MCP del Grupo B6 (mcp_gb6.py)
+mcp>=1.10,<2

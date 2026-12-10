@@ -50,3 +50,7 @@ class Config:
     VALIDATION_RETRIES = int(os.getenv("VALIDATION_RETRIES", "2"))
 
     SKILLS_DIR = Path(os.getenv("SKILLS_DIR", BASE_DIR / "skills"))
+    # Base documental del chat (docs/docs_para_modelo): textos + bitácora CAPA estructurada
+    CONOCIMIENTO_DIR = Path(os.getenv("CONOCIMIENTO_DIR", BASE_DIR.parent / "docs" / "docs_para_modelo"))
+    CHAT_MAX_TURNOS = int(os.getenv("CHAT_MAX_TURNOS", "12"))
+    CHAT_HISTORIAL = int(os.getenv("CHAT_HISTORIAL", "10"))  # mensajes previos que recibe el agente

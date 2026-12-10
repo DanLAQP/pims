@@ -19,7 +19,7 @@
 
 ```mermaid
 flowchart LR
-    U([Oficial de datos /<br/>responsables de acciones]) -- HTTPS --> C[Caddy<br/>TLS + HSTS]
+    U([Oficial de datos /<br/>responsables de acciones]) -- HTTPS --> C[Nginx<br/>TLS + HSTS]
     P[[Informe de evaluación<br/>Priva · sección 5]] -. importar .-> UI
     C --> UI
 
@@ -111,7 +111,7 @@ flowchart TD
 | Presentación | `app/routes.py`, `app/templates/ciclo.html` | Importación, revisión de brechas, lanzamiento, tablero, cronograma, planes, formulario de seguimiento y API JSON |
 | Entregables | `app/informe.py` | Plan de acciones con el orden de secciones de la plantilla del skill, más versiones y dictámenes |
 | Datos | `app/models.py`, `app/migraciones.py` + PostgreSQL | Ciclo, Brecha, PlanAccion, Accion, SeguimientoPlan y TrazaAgente; migración automática de columnas |
-| Despliegue | `Dockerfile`, `docker-compose.yml`, `Caddyfile` | Imagen sin root, BD aislada, TLS automático |
+| Despliegue | `Dockerfile`, `docker-compose.yml`, `deploy/nginx/remedia.conf` | Imagen sin root, BD aislada, TLS automático |
 
 ## 5. Modelo de datos
 

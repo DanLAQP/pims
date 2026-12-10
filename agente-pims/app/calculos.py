@@ -17,6 +17,30 @@ PLAZO_MAX_DIAS = {"Alto": 90, "Medio": 180, "Bajo": 365}
 CATEGORIAS_CAUSA = {"Gobierno", "Procedimiento", "Personas", "Tecnología", "Proveedores", "Documentación"}
 CAUSAS_PROHIBIDAS = ("error humano", "falta de presupuesto", "presupuesto insuficiente", "falta de recursos")
 
+# Procedimiento interno de la UNSA (Grupo B6): agrega exigencias al skill genérico
+PROC_UNSA = "GB6-PRC-NC-01"
+PASOS_GB6 = [
+    (1, "Detección y registro digital de la NC", "Quien detecta"),
+    (2, "Análisis de causa raíz con los 5 porqués", "Dueño del proceso"),
+    (3, "Revisión de NC similares y reincidencias", "Dueño del proceso + OSI"),
+    (4, "Plan de acción con presupuesto, plazo y RAG", "Dueño del proceso"),
+    (5, "Ejecución con evidencia y control multisede", "Ejecutor + enlaces de filiales"),
+    (6, "Verificación de eficacia y cierre", "OSI / DPO"),
+    (7, "Comunicación y escalamiento a Rectorado si ROJO", "Ejecutor + OSI"),
+    (8, "Cambios al SGPI, SoA y tablero GB8", "OSI / DPO"),
+]
+
+
+def es_unsa(ev) -> bool:
+    return (getattr(ev, "procedimiento", "") or "") == PROC_UNSA
+
+
+def siguiente_codigo(ev) -> str:
+    """AC-01… por defecto; con prefijo de la organización, p. ej. CAPA-26-004-R01."""
+    n = len(ev.planes) + 1
+    prefijo = (getattr(ev, "prefijo_capa", "") or "").strip()
+    return f"{prefijo}{n:02d}" if prefijo else f"AC-{n:02d}"
+
 
 def _norm(texto: str) -> str:
     t = unicodedata.normalize("NFKD", texto or "").encode("ascii", "ignore").decode()
@@ -132,8 +156,20 @@ def validar_evaluacion(evaluacion) -> dict:
 
 
 def validar_plan_datos(riesgo, causa_categoria, causa, porques, contencion, contencion_dias, acciones,
-                       indicador, meta, verificacion_dias, tipo):
+                       indicador, meta, verificacion_dias, tipo, procedimiento="", nc_similares="", cambios_sgpi=""):
     errores = []
+    if procedimiento == PROC_UNSA:
+        for i, a in enumerate(acciones or [], 1):
+            ppto = a.get("presupuesto_soles")
+            if not isinstance(ppto, int) or isinstance(ppto, bool) or ppto < 0:
+                errores.append(f"Acción {i}: indique presupuesto_soles como entero ≥ 0 (GB6-PRC-NC-01 paso 4; "
+                               "0 si se ejecuta con recursos internos).")
+        if tipo == "correctiva" and len((nc_similares or "").strip()) < 15:
+            errores.append("GB6-PRC-NC-01 paso 3: registre en nc_similares la revisión de NC similares y "
+                           "reincidencias (consulte buscar_nc_similares); si no hay, diga qué revisó.")
+        if not (cambios_sgpi or "").strip():
+            errores.append("GB6-PRC-NC-01 paso 8: indique en cambios_sgpi qué documentos del SGPI se actualizan "
+                           "(procedimiento, SoA, tablero GB8…) o 'Ninguno: motivo'.")
     if tipo == "correctiva":
         if causa_categoria not in CATEGORIAS_CAUSA:
             errores.append(f"Categoría de causa inválida. Use una de: {', '.join(sorted(CATEGORIAS_CAUSA))}.")
@@ -189,6 +225,30 @@ def plan_vencido(plan, hoy=None) -> bool:
     return any(a.estado != "Cerrada" and fecha_limite(plan, a) < hoy for a in plan.acciones)
 
 
+def rag_plan(plan, hoy=None) -> tuple[str, str]:
+    """Semáforo de GB6-REG-CAPA-01: VERDE = eficacia verificada; ÁMBAR = en curso dentro del plazo;
+    ROJO = vencida, contención fuera de plazo, verificación de eficacia vencida o no eficaz."""
+    from datetime import date, timedelta
+    hoy = hoy or date.today()
+    if plan.estado == "Eficaz":
+        return "VERDE", "Eficacia verificada"
+    if plan.estado == "No eficaz":
+        return "ROJO", "Medición sin alcanzar la meta: requiere replanteamiento"
+    if plan_vencido(plan, hoy):
+        return "ROJO", "Acciones con plazo vencido"
+    inicio = plan.evaluacion.fecha_inicio or hoy
+    if plan.contencion_dias and not plan.contencion_ejecutada and inicio + timedelta(days=plan.contencion_dias) < hoy:
+        return "ROJO", "Contención fuera de plazo"
+    if (plan.estado == "Cerrada" and plan.fecha_cierre and plan.verificacion_dias
+            and plan.fecha_cierre + timedelta(days=plan.verificacion_dias) < hoy):
+        return "ROJO", "Verificación de eficacia vencida"
+    return "ÁMBAR", "En curso dentro del plazo" if plan.estado != "Cerrada" else "Cerrada, eficacia por verificar"
+
+
+def presupuesto_plan(plan) -> int:
+    return sum(a.presupuesto or 0 for a in plan.acciones)
+
+
 def tablero(ev, hoy=None) -> dict:
     from datetime import date, timedelta
     hoy = hoy or date.today()
@@ -211,7 +271,11 @@ def tablero(ev, hoy=None) -> dict:
                     for b in p.brechas:
                         previos.update(c.strip() for c in b.controles.split(",") if c.strip())
     actuales = {c.strip() for r in ev.resultados if r.estado in BRECHAS for c in r.controles.split(",") if c.strip()}
-    reincidentes = sorted(previos & actuales)
+    reincidentes = sorted(previos & actuales) + [f"{p.codigo} ← {p.reincidencia_de}" for p in planes
+                                                 if getattr(p, "reincidencia_de", "")]
+    semaforo_rag = {"ROJO": 0, "ÁMBAR": 0, "VERDE": 0}
+    for p in planes:
+        semaforo_rag[rag_plan(p, hoy)[0]] += 1
 
     categorias, por_estado = {}, {e: 0 for e in ("Abierta", "En curso", "Cerrada", "Eficaz", "No eficaz")}
     for p in planes:
@@ -230,4 +294,9 @@ def tablero(ev, hoy=None) -> dict:
         "categorias": dict(sorted(categorias.items(), key=lambda x: -x[1])),
         "por_estado": por_estado,
         "por_riesgo": {n: sum(p.riesgo == n for p in planes) for n in ("Alto", "Medio", "Bajo")},
+        "rag": semaforo_rag,
+        "presupuesto": sum(presupuesto_plan(p) for p in planes),
+        "escaladas": [p.codigo for p in planes if getattr(p, "escalado", None)],
+        "por_escalar": [p.codigo for p in planes if rag_plan(p, hoy)[0] == "ROJO" and not getattr(p, "escalado", None)],
+        "procedimiento": getattr(ev, "procedimiento", "") or "",
     }

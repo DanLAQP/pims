@@ -59,6 +59,7 @@ class AgenteCompatOpenAI(Agente):
         self.esfuerzo = cfg["LLM_REASONING_EFFORT"]
         self.intervalo = cfg["LLM_MIN_INTERVAL"]
         self._ultima = 0.0
+        self.tokens = {"entrada": 0, "salida": 0}
 
         prov = PROVEEDORES[cfg["LLM_PROVIDER"]]
         clave = cfg.get(prov["clave"])
@@ -112,7 +113,7 @@ class AgenteCompatOpenAI(Agente):
             resp = self._llamar_modelo()
             if resp.usage:
                 self._contabilizar_tokens(ctx.evaluacion_id, resp.usage.prompt_tokens or 0,
-                                          resp.usage.completion_tokens or 0)
+                                          resp.usage.completion_tokens or 0, self)
             if not resp.choices:
                 raise AgenteDetenido("El proveedor devolvió una respuesta vacía.")
             eleccion = resp.choices[0]
@@ -152,8 +153,12 @@ class AgenteCompatOpenAI(Agente):
         raise AgenteDetenido(f"El agente {self.nombre} superó el máximo de {self.max_turnos} turnos.")
 
 
-def crear_agente(nombre: str, system_prompt: str, herramientas: list[Herramienta]) -> Agente:
+def crear_agente(nombre: str, system_prompt: str, herramientas: list[Herramienta], max_turnos: int | None = None) -> Agente:
     """Fábrica: elige el motor según LLM_PROVIDER (gemini | anthropic | openai_compat)."""
     if current_app.config["LLM_PROVIDER"] == "anthropic":
-        return Agente(nombre, system_prompt, herramientas)
-    return AgenteCompatOpenAI(nombre, system_prompt, herramientas)
+        agente = Agente(nombre, system_prompt, herramientas)
+    else:
+        agente = AgenteCompatOpenAI(nombre, system_prompt, herramientas)
+    if max_turnos:
+        agente.max_turnos = max_turnos
+    return agente

@@ -19,6 +19,41 @@ Aplicación Flask + PostgreSQL + Docker. El modelo es intercambiable: **Google G
 
 Un validador revisa que toda brecha tenga plan y, si falta algo, se lo devuelve al agente. Cada decisión queda en una traza auditable.
 
+## Caso UNSA (Grupo B6) y chat Consultor CAPA
+- **Caso UNSA:** botón «Cargar caso UNSA – GB6» (o `flask --app wsgi demo-unsa`). Importa los 8 hallazgos de la
+  auditoría AUD-2026-004 (2 NC mayores, 3 menores, 3 observaciones) como brechas H-01…H-08. El análisis
+  (planificación y verificación) se hace en la interfaz, igual que con NovaSalud.
+- **Procedimiento GB6-PRC-NC-01** (se activa en el caso UNSA o con la casilla del importador .xlsx): el código exige
+  presupuesto por acción (paso 4), revisión de NC similares y reincidencias con la herramienta `buscar_nc_similares`
+  (paso 3) y cambios al SGPI (paso 8); numera los planes `CAPA-26-004-R01…`; calcula el semáforo RAG
+  (VERDE eficaz · ÁMBAR en plazo · ROJO vencida, contención tardía o no eficaz) y escala a Rectorado todo plan en ROJO
+  (paso 7), con su comunicación descargable en `/ciclos/<id>/escalamiento.html|md`.
+- **Importar reportes .xlsx del PIMS** (página de la organización): auditorías de GB3 (una auditoría por ciclo;
+  M → NC Alto, N → NC Medio, O → P Bajo) o incidentes de GB4 (por defecto, solo los que involucran datos personales).
+  Del reporte de incidentes no se leen los datos del representante ni los correos.
+  Cada reporte crea un ciclo; si sus hallazgos son idénticos a los de un ciclo existente no se duplica (salvo que se
+  marque «Importar aunque ya exista»). Ciclos, planes, seguimientos, traza y chats quedan en la base de datos.
+- **Memoria entre ciclos:** `buscar_nc_similares` (paso 3) también devuelve los planes de Remedia de ciclos
+  anteriores, para marcar reincidencias; el chat consulta cualquier ciclo con `estado_remedia(ciclo=N)`.
+- **Servidor MCP del GB6** (opcional, `mcp_gb6.py`): expone a otros agentes del Macro Grupo B las herramientas
+  `consultar_capas`, `ver_hallazgos`, `buscar_documentos`, `leer_documento`, `buscar_nc_similares`, `estado_ciclo` y
+  `revisar_escalamientos` por stdio. Instalar `pip install -r requirements-mcp.txt`; registrar en Claude Code con
+  `claude mcp add remedia-gb6 -- .venv\Scripts\python.exe mcp_gb6.py`. No usa el LLM: solo datos y reglas.
+- **Corrida real** (gasta cuota del LLM del `.env`): `python scripts/corrida_unsa.py` planifica AUD-2026-004, registra
+  un seguimiento, revisa el semáforo y deja el plan y el escalamiento en `scripts/salidas_remedia/`.
+- **Chat Consultor CAPA** (`/chat`): preguntas libres sobre no conformidades, CAPAs, causa raíz, eficacia y
+  escalamiento. Responde con base en `../docs/docs_para_modelo` (28 documentos y registros sintéticos de la UNSA) y,
+  si se vincula un ciclo, en los planes vivos de Remedia. Cita el código de cada documento, muestra las herramientas
+  usadas y no calcula cifras: las obtiene de `consultar_capas`. Las conversaciones quedan guardadas y se exportan en JSON.
+- Herramientas del chat: `buscar_documentos`, `leer_documento`, `listar_documentos`, `consultar_capas`,
+  `ver_hallazgos`, `estado_remedia`, `consultar_referencia`.
+- Regenerar la base documental tras cambiar documentos: `python scripts/preparar_docs_para_modelo.py` (desde la raíz:
+  `python agente-pims/scripts/preparar_docs_para_modelo.py`) y `flask --app wsgi recargar-conocimiento`.
+  Requiere `pip install pymupdf python-docx openpyxl` (solo para preparar).
+- Entregables: `python scripts/render_diagramas.py` (ítems 2 y 3, JPG) y
+  `python scripts/capturas_chat.py --preguntar --ciclo <id>` (ítem 4, DOCX; usa el LLM del `.env`). Requieren
+  `pip install pillow python-docx` y Chrome o Edge.
+
 - Arquitectura y diagramas: [docs/arquitectura.md](docs/arquitectura.md)
 - Cláusulas y controles que atiende: [docs/cobertura-normativa.md](docs/cobertura-normativa.md)
 
@@ -37,7 +72,7 @@ agente-pims/
 ├── skills/             acciones-correctivas y evaluacion-pims (los skills originales)
 ├── tests/              pruebas de extremo a extremo sin consumir la API
 ├── docs/               arquitectura y cobertura normativa
-├── Dockerfile · docker-compose.yml · Caddyfile · .env.example
+├── Dockerfile · docker-compose.yml · deploy/nginx/remedia.conf · .env.example
 ```
 
 ## Ejecución local (sin Docker, con SQLite)
@@ -48,7 +83,7 @@ pip install -r requirements.txt
 copy .env.example .env            # complete GEMINI_API_KEY, SECRET_KEY, ADMIN_PASSWORD
 flask --app wsgi run --debug      # http://127.0.0.1:5000
 ```
-Pruebas sin consumir la API: `python tests/test_remedia_offline.py` (flujo principal), `test_gemini_offline.py` y `test_flujo_offline.py` (ruta con evaluador)
+Pruebas sin consumir la API: `python tests/test_remedia_offline.py` (flujo principal), `test_chat_offline.py` (caso UNSA y chat), `test_gemini_offline.py` y `test_flujo_offline.py` (ruta con evaluador)
 
 Comandos CLI:
 ```bash
@@ -71,18 +106,19 @@ docker compose logs -f web
    - `ANTHROPIC_API_KEY`, `SECRET_KEY` (aleatoria), `ADMIN_PASSWORD` y `POSTGRES_PASSWORD` fuertes
    - `DOMAIN=pims.sudominio.com`
    - `SESSION_COOKIE_SECURE=true`
-4. Levante el servicio con HTTPS automático (Caddy obtiene el certificado de Let's Encrypt):
+4. Levante los contenedores (la app queda en `127.0.0.1:8000`, sin exponerse):
    ```bash
-   docker compose --profile https up -d --build
+   docker compose up -d --build
    ```
+   Publíquela por HTTPS con el Nginx del VPS usando `deploy/nginx/remedia.conf` (instrucciones dentro del archivo:
+   copiar a `sites-available`, cambiar el dominio, `certbot --nginx -d su-dominio`, `nginx -t` y recargar).
 5. Abra solo los puertos 80/443 en el firewall (`ufw allow 80,443/tcp`). La app (8000) queda en 127.0.0.1 y PostgreSQL no se publica.
 6. Respaldo de la base de datos:
    ```bash
    docker compose exec db pg_dump -U pims pims > respaldo-$(date +%F).sql
    ```
-7. Actualizar a una nueva versión: `git pull && docker compose --profile https up -d --build`
+7. Actualizar a una nueva versión: `git pull && docker compose up -d --build`
 
-> Si ya usa Nginx en el VPS, omita el perfil `https` y haga `proxy_pass http://127.0.0.1:8000`.
 
 ## Uso
 1. Ingrese con `ADMIN_USER` / `ADMIN_PASSWORD`.

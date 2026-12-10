@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<style>
+  :root { --azul:#1f3a5f; --capa:#e9f0f8; --borde:#b9c9dd; --caja:#fff; --gb6:#e8710a; --gb6f:#fff2e3; --gris:#5d6575; --verde:#1e8e3e; }
+  * { box-sizing:border-box; }
+  body { margin:0; width:2400px; background:#f7f9fc; font:17px/1.35 "Segoe UI", system-ui, sans-serif; color:#1d2330; padding:26px 30px 22px; }
+  h1 { margin:0; text-align:center; font-size:34px; letter-spacing:.5px; color:#111; }
+  .sub { text-align:center; color:var(--gris); margin:6px 0 14px; font-size:18px; }
+  .leyenda { display:flex; justify-content:center; gap:28px; margin-bottom:14px; font-size:16px; }
+  .leyenda span { display:inline-flex; align-items:center; gap:8px; }
+  .sw { width:26px; height:18px; border-radius:4px; display:inline-block; border:2px solid var(--borde); background:var(--caja); }
+  .sw.gb6 { border-color:var(--gb6); background:var(--gb6f); } .sw.otro { background:#eef1f5; border-style:dashed; }
+  .capa { display:grid; grid-template-columns:300px 1fr; background:var(--capa); border:2px solid var(--borde); border-radius:14px; margin:0; overflow:hidden; }
+  .titulo { display:flex; gap:14px; align-items:center; padding:12px 16px; background:#dde7f3; border-right:2px solid var(--borde); }
+  .titulo b { font-size:32px; color:var(--azul); }
+  .titulo div { font-weight:800; font-size:17px; text-transform:uppercase; color:var(--azul); line-height:1.2; }
+  .titulo small { display:block; font-weight:500; text-transform:none; color:var(--gris); font-size:13.5px; margin-top:4px; }
+  .fila { display:flex; gap:12px; padding:12px; align-items:stretch; flex-wrap:nowrap; }
+  .caja { flex:1; background:var(--caja); border:2px solid var(--borde); border-radius:10px; padding:9px 12px; min-width:0; }
+  .caja h3 { margin:0 0 4px; font-size:17.5px; color:#152238; }
+  .caja p { margin:2px 0; font-size:14.5px; color:#333; }
+  .caja code { font-family:Consolas, monospace; font-size:13.5px; background:#f1f4f8; padding:0 4px; border-radius:4px; }
+  .gb6 { background:var(--gb6f); border-color:var(--gb6); box-shadow:0 0 0 3px rgba(232,113,10,.12); position:relative; }
+  .gb6 code { background:#ffe4c4; }
+  .etq { position:absolute; top:-2px; right:-2px; background:var(--gb6); color:#fff; font-weight:800; font-size:12.5px; padding:2px 9px; border-radius:0 9px 0 9px; }
+  .otro { background:#f3f5f8; border-style:dashed; color:#444; }
+  .otro h3 { color:#3d4656; }
+  .g { font-size:12.5px; color:var(--gris); font-weight:600; }
+  .conector { display:flex; justify-content:space-around; padding:3px 330px 3px 330px; color:var(--azul); font-size:14.5px; font-weight:600; }
+  .conector span::before { content:"⇅ "; font-size:18px; }
+  .conector .n { color:var(--gb6); }
+  .flex2 { flex:2; } .flex3 { flex:3; }
+  .bus { text-align:center; font-weight:700; color:var(--azul); font-size:15px; padding:6px 0 0; }
+  .bus small { font-weight:500; color:var(--gris); }
+  .agentes { display:grid; grid-template-columns:repeat(6, 1fr) 2.4fr; gap:10px; padding:12px; }
+  .sub3 { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:6px; }
+  .mini { background:#fff; border:1.5px solid var(--gb6); border-radius:8px; padding:6px 8px; font-size:13.5px; }
+  .mini b { display:block; font-size:14.5px; }
+  .flecha { color:var(--gb6); font-weight:700; font-size:13.5px; margin-top:4px; }
+  .despliegue { margin-top:12px; display:grid; grid-template-columns:300px 1fr; border:2px dashed #8aa2c0; border-radius:14px; background:#fff; overflow:hidden; }
+  .despliegue .titulo { background:#eef3fa; }
+  .pie { margin-top:10px; display:flex; justify-content:space-between; color:var(--gris); font-size:14px; }
+</style></head>
+<body>
+<h1>ARQUITECTURA TÉCNICA: SISTEMA MULTIAGENTE PARA PIMS ISO/IEC 27701:2025 — UNSA</h1>
+<div class="sub">Vista técnica común al Macro Grupo B · Implementación del <b style="color:var(--gb6)">Grupo B6 – Acciones Correctivas (agente Remedia)</b> · Ley N.° 29733 y D.S. 016-2024-JUS</div>
+<div class="leyenda">
+  <span><i class="sw gb6"></i> Componente del Grupo B6 (Acciones Correctivas)</span>
+  <span><i class="sw"></i> Componente común de la plataforma</span>
+  <span><i class="sw otro"></i> Agente de otro grupo (fuente de no conformidades)</span>
+</div>
+
+<!-- 1 -->
+<div class="capa"><div class="titulo"><b>1</b><div>Capa de interacción y supervisión humana (HITL)<small>Navegador · HTTPS · sesión con login y token CSRF</small></div></div>
+  <div class="fila">
+    <div class="caja"><h3>OSI / DPO</h3><p>Consola Remedia: revisa el estado NC/P/SE de cada brecha y lanza «Generar planes con Remedia»</p><p><code>/ciclos/&lt;id&gt;</code> · <code>/ciclos/&lt;id&gt;/planificar</code> · importa .xlsx de auditorías/incidentes del PIMS</p></div>
+    <div class="caja gb6"><span class="etq">GB6</span><h3>Responsables de CAPA</h3><p>Registran contención, evidencia de cada acción y medición del indicador</p><p><code>POST /planes/&lt;id&gt;/seguimiento</code></p></div>
+    <div class="caja gb6"><span class="etq">GB6</span><h3>Grupo B6 · Chat Consultor CAPA</h3><p>Preguntas sobre NC, causa raíz, eficacia y escalamiento</p><p><code>/chat</code> · <code>POST /chat/enviar</code> · sondeo <code>/api/chat/&lt;id&gt;</code></p></div>
+    <div class="caja"><h3>Auditor (GB3) / Rectorado</h3><p>Traza auditable, plan descargable y tablero RAG</p><p><code>/ciclos/&lt;id&gt;/traza</code> · <code>plan.md|html</code> · <code>/api/ciclos/&lt;id&gt;</code></p></div>
+    <div class="caja otro"><h3>Titular de datos</h3><p>Portal ARCO-P (GB7): sus reclamos pueden originar una NC</p></div>
+  </div>
+</div>
+<div class="conector"><span>HTTPS (Nginx · TLS Let's Encrypt + HSTS) → Flask 3.1 + Gunicorn</span><span class="n">lanzar_en_segundo_plano() → hilo por flujo</span><span>JSON / HTML · refresco automático</span></div>
+
+<!-- 2 -->
+<div class="capa"><div class="titulo"><b>2</b><div>Capa de orquestación multiagente<small>app/agentes/orquestador.py</small></div></div>
+  <div>
+    <div class="fila">
+      <div class="caja gb6 flex2"><span class="etq">GB6</span><h3>Gestor de estado y flujos</h3><p><b>Flujo 1</b> planificación (cl. 10.2 a–c): <code>ejecutar_flujo()</code> · <b>Flujo 2</b> seguimiento (cl. 10.2 d–e): <code>ejecutar_verificacion()</code></p><p>Estados del ciclo <code>pendiente → remediando → completada | error</code> · reanudación sin duplicar planes</p></div>
+      <div class="caja gb6 flex2"><span class="etq">GB6</span><h3>Motor de políticas (policy-as-code)</h3><p><code>calculos.py</code>: causas prohibidas («error humano», «falta de presupuesto»), plazos por riesgo (Alto ≤ 90 · Medio ≤ 180 · Bajo ≤ 365 días), contención ≤ 7 días, 1 responsable, sin evidencia no hay cierre, sin medición no hay eficacia</p><p><b>GB6-PRC-NC-01:</b> presupuesto por acción, NC similares, cambios al SGPI · semáforo RAG · ROJO → escalamiento a Rectorado</p></div>
+      <div class="caja gb6 flex2"><span class="etq">GB6</span><h3>Agente orquestador (supervisor)</h3><p>Validador de cobertura: devuelve al agente las brechas sin plan (<code>VALIDATION_RETRIES</code>) y aplica salida segura (plan de verificación automático)</p><p>El modelo propone · el código decide</p></div>
+    </div>
+    <div class="bus">Bus de eventos A2A (común) <small>— en Remedia: cola de trabajo en PostgreSQL (<code>SeguimientoPlan.procesamiento</code>, <code>MensajeChat.estado</code>) + hilos; los agentes no se llaman entre sí</small></div>
+  </div>
+</div>
+<div class="conector"><span>Contexto(evaluacion_id, datos)</span><span class="n">crear_agente(nombre, prompt, herramientas)</span><span>resultado / dictamen → BD</span></div>
+
+<!-- 3 -->
+<div class="capa"><div class="titulo"><b>3</b><div>Capa de agentes especializados en ISO/IEC 27701:2025<small>bucle de uso de herramientas (tool use)</small></div></div>
+  <div class="agentes">
+    <div class="caja otro"><h3>Descubrimiento y ciclo de vida PII</h3><p class="g">GB5 · RoPA</p></div>
+    <div class="caja otro"><h3>Riesgos y DPIA</h3><p class="g">GB1 · PTR</p><p class="flecha">RSK sin tratar → NC</p></div>
+    <div class="caja otro"><h3>Derechos de los interesados (DSR)</h3><p class="g">GB7 · ARCO-P</p><p class="flecha">reclamo → NC</p></div>
+    <div class="caja otro"><h3>Terceros y encargados</h3><p class="g">GB5 · DPA</p></div>
+    <div class="caja otro"><h3>Auditoría y evidencias</h3><p class="g">GB3 · AUD-2026-004</p><p class="flecha">8 hallazgos → NC</p></div>
+    <div class="caja otro"><h3>Respuesta a incidentes</h3><p class="g">GB4 · INC-013</p><p class="flecha">incidente → NC</p></div>
+    <div class="caja gb6"><span class="etq">GB6</span><h3>Agentes de Acciones Correctivas · Remedia (cl. 10.1, 10.2 · A.3.16)</h3>
+      <div class="sub3">
+        <div class="mini"><b>Planificador</b>agrupa por causa raíz y crea CAPA-26-004-R01… (contención, 5 porqués, NC similares, presupuesto, indicador)</div>
+        <div class="mini"><b>Verificador</b>acepta/rechaza evidencia; En curso · Cerrada · Eficaz · No eficaz → v2</div>
+        <div class="mini"><b>Consultor CAPA</b>chat con citas de documentos y cifras de la bitácora</div>
+      </div></div>
+  </div>
+</div>
+<div class="conector"><span>prompt = skill + criterios</span><span class="n">function calling · reintentos 429/5xx · LLM_MIN_INTERVAL</span><span>búsqueda BM25 · lectura de documentos</span></div>
+
+<!-- 4 -->
+<div class="capa"><div class="titulo"><b>4</b><div>Capa de conocimiento, memoria y modelos (IA)</div></div>
+  <div class="fila">
+    <div class="caja flex2"><h3>Gateway de modelos (LLM router)</h3><p><code>motor_compat.crear_agente()</code> según <code>LLM_PROVIDER</code>:</p><p>• <b>Gemini</b> <code>gemini-3.5-flash</code> (endpoint OpenAI-compatible) — producción</p><p>• <b>Claude API</b> (<code>motor.py</code>, SDK anthropic) · • <b>Ollama</b> local (sin flujo transfronterizo, Art. 15)</p></div>
+    <div class="caja gb6 flex3"><span class="etq">GB6</span><h3>Base de conocimiento normativo (RAG)</h3><p><code>conocimiento.py</code>: índice BM25 sobre <code>docs/docs_para_modelo/texto</code> — 28 documentos, ~600 fragmentos (GB6-PRC-NC-01, GB6-REG-CAPA-01, GB6-MEJ-01, AUD-2026-004, GB4-REG-INC-01, GB8-KPI-TAB-01, registros sintéticos UNSA)</p><p><code>datos/capas_unsa.json</code> (18 CAPAs, 8 hallazgos, 5 porqués) · skill <code>acciones-correctivas</code> (SKILL.md + criterios)</p></div>
+    <div class="caja gb6 flex2"><span class="etq">GB6</span><h3>Memoria de agentes</h3><p><b>Corto plazo:</b> mensajes del bucle + últimos 10 turnos del chat</p><p><b>Largo plazo (PostgreSQL 16):</b> <code>Evaluacion</code>, <code>PlanAccion</code> (historial v1→v2), <code>SeguimientoPlan</code>, <code>Conversacion</code>, <code>MensajeChat</code></p><p><b>Entre ciclos:</b> planes anteriores en el paso 3 (reincidencias) · reportes duplicados detectados por firma de hallazgos</p></div>
+  </div>
+</div>
+<div class="conector"><span>SQLAlchemy 2 + psycopg 3</span><span class="n">herramientas validan y escriben</span><span>importar / exportar</span></div>
+
+<!-- 5 -->
+<div class="capa"><div class="titulo"><b>5</b><div>Capa de integración y herramientas</div></div>
+  <div class="fila">
+    <div class="caja gb6"><span class="etq">GB6</span><h3>Conectores</h3><p>Importador A1: sección 5 del informe (.md) → brechas H-01…H-08</p><p>Exportes PIMS .xlsx: auditorías GB3 e incidentes GB4 → <code>importador_xlsx.py</code> (sin datos del representante) · base documental → <code>preparar_docs_para_modelo.py</code></p></div>
+    <div class="caja gb6 flex3"><span class="etq">GB6</span><h3>Servidor de herramientas · funciones Python con esquema JSON + servidor MCP <code>mcp_gb6.py</code> (stdio) para los demás grupos</h3>
+      <p><b>Planificador:</b> <code>listar_brechas</code> <code>buscar_nc_similares</code> <code>crear_plan</code> <code>ver_cobertura</code> <code>finalizar_plan</code> · <b>Verificador:</b> <code>ver_plan</code> <code>dictaminar_acciones</code> <code>dictaminar_plan</code> <code>replantear_plan</code></p>
+      <p><b>Consultor:</b> <code>buscar_documentos</code> <code>leer_documento</code> <code>listar_documentos</code> <code>consultar_capas</code> <code>ver_hallazgos</code> <code>estado_remedia</code> · común: <code>consultar_referencia</code></p>
+      <p><b>MCP (solo lectura + regla de escalamiento):</b> <code>consultar_capas</code> <code>ver_hallazgos</code> <code>buscar_documentos</code> <code>buscar_nc_similares</code> <code>estado_ciclo</code> <code>revisar_escalamientos</code></p></div>
+    <div class="caja"><h3>Sistemas institucionales</h3><p>Tablero GB8-KPI-TAB-01 · repositorio documental GB2 · registro de incidentes GB4 · portal ARCO-P GB7</p><p>Salida: plan CAPA <code>.md / .html</code> y API JSON</p></div>
+  </div>
+</div>
+<div class="conector"><span>todas las capas</span><span>todas las capas</span><span>todas las capas</span></div>
+
+<!-- 6 -->
+<div class="capa"><div class="titulo"><b>6</b><div>Capa transversal: privacidad por diseño, seguridad y observabilidad</div></div>
+  <div class="fila">
+    <div class="caja"><h3>Guardrails de privacidad</h3><p>Reglas en código (cl. 10.2), escape del HTML del modelo, datos sintéticos, sin PII de titulares en evidencias ni en el chat</p></div>
+    <div class="caja"><h3>Control de acceso</h3><p>Login + CSRF + cookie <code>HttpOnly/Secure</code>, contenedor sin root, BD sin puerto público, secretos en <code>.env</code></p></div>
+    <div class="caja gb6"><span class="etq">GB6</span><h3>Observabilidad y auditoría</h3><p><code>TrazaAgente</code> (cada llamada al modelo y herramienta), tokens por ciclo y conversación, <code>MensajeChat.herramientas</code>, healthcheck <code>/salud</code></p></div>
+  </div>
+</div>
+
+<div class="despliegue"><div class="titulo"><b style="font-size:24px">⚙</b><div>Despliegue<small>VPS · Docker Compose</small></div></div>
+  <div class="fila">
+    <div class="caja"><h3>Nginx (VPS)</h3><p>:80 → :443 · certificado Let's Encrypt (certbot) · HSTS · <code>proxy_pass 127.0.0.1:8000</code> · <code>deploy/nginx/remedia.conf</code></p></div>
+    <div class="caja gb6"><span class="etq">GB6</span><h3>web · Remedia</h3><p>python:3.12-slim · Gunicorn 2 workers × 4 hilos · 127.0.0.1:8000 · volumen <code>../docs/docs_para_modelo:ro</code></p></div>
+    <div class="caja"><h3>db · postgres:16-alpine</h3><p>red interna de Docker · volumen <code>pgdata</code> · respaldo <code>pg_dump</code></p></div>
+    <div class="caja"><h3>API del modelo</h3><p>generativelanguage.googleapis.com (Gemini) · api.anthropic.com · Ollama local</p></div>
+  </div>
+</div>
+<div class="pie"><span>Grupo B6 – Acciones Correctivas · UNSA (caso sintético) · Diciembre 2026</span><span>Fuente: agente-pims/ (código) · docs/docs_para_modelo (base documental)</span></div>
+</body></html>

@@ -42,6 +42,9 @@ class AgenteDetenido(Exception):
 
 
 def registrar_traza(evaluacion_id, agente, tipo, nombre="", entrada="", salida=""):
+    if evaluacion_id is None:  # el chat no pertenece a un ciclo: su traza va en MensajeChat.herramientas
+        return
+
     def _txt(v):
         if not isinstance(v, str):
             v = json.dumps(v, ensure_ascii=False, default=str)
@@ -64,6 +67,7 @@ class Agente:
         self.max_turnos = cfg["AGENT_MAX_TURNS"]
         self.fallbacks = cfg["AGENT_USE_FALLBACKS"]
         self.cliente = anthropic.Anthropic()
+        self.tokens = {"entrada": 0, "salida": 0}
 
     # ------------------------------------------------------------ llamada al modelo
     def _llamar_modelo(self):
@@ -100,7 +104,7 @@ class Agente:
             except anthropic.APIConnectionError as e:
                 raise AgenteDetenido(f"No se pudo conectar con la API: {e}") from e
 
-            self._contabilizar(ctx.evaluacion_id, resp.usage)
+            self._contabilizar(ctx.evaluacion_id, resp.usage, self)
             # Se devuelve el contenido completo (incluye bloques de pensamiento) sin modificar.
             self.mensajes.append({"role": "assistant", "content": resp.content})
 
@@ -144,17 +148,25 @@ class Agente:
             log.exception("Fallo en herramienta %s", uso.name)
             contenido, es_error = f"Error ejecutando {uso.name}: {e}", True
         registrar_traza(ctx.evaluacion_id, self.nombre, "herramienta", uso.name, entrada, contenido)
+        if isinstance(ctx.datos.get("registro"), list):
+            ctx.datos["registro"].append({"nombre": uso.name, "entrada": entrada, "error": es_error,
+                                          "resumen": contenido[:400]})
         return {"type": "tool_result", "tool_use_id": uso.id, "content": contenido, "is_error": es_error}
 
     @classmethod
-    def _contabilizar(cls, evaluacion_id, usage):
+    def _contabilizar(cls, evaluacion_id, usage, agente=None):
         if usage:
             entrada = (usage.input_tokens or 0) + (getattr(usage, "cache_read_input_tokens", 0) or 0) + (
                 getattr(usage, "cache_creation_input_tokens", 0) or 0)
-            cls._contabilizar_tokens(evaluacion_id, entrada, usage.output_tokens or 0)
+            cls._contabilizar_tokens(evaluacion_id, entrada, usage.output_tokens or 0, agente)
 
     @staticmethod
-    def _contabilizar_tokens(evaluacion_id, entrada: int, salida: int):
+    def _contabilizar_tokens(evaluacion_id, entrada: int, salida: int, agente=None):
+        if agente is not None and hasattr(agente, "tokens"):
+            agente.tokens["entrada"] += entrada
+            agente.tokens["salida"] += salida
+        if evaluacion_id is None:
+            return
         ev = db.session.get(Evaluacion, evaluacion_id)
         if ev:
             ev.tokens_entrada = (ev.tokens_entrada or 0) + entrada

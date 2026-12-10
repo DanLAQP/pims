@@ -62,6 +62,22 @@ ADAPTACION_PLANIFICADOR = """
 - El documento final lo genera el sistema; al terminar responde con un párrafo breve.
 """
 
+ADAPTACION_UNSA = """
+## Procedimiento interno de la organización: GB6-PRC-NC-01 (UNSA) — prevalece sobre el skill donde agrega exigencias
+La UNSA trata cada no conformidad en 8 pasos. Además de lo que pide el skill, en CADA plan:
+- Paso 3 · Antes de crear el plan llama a buscar_nc_similares con el tema de la NC. Registra en `nc_similares` qué
+  NC/CAPAs anteriores encontraste (bitácora, registros y `planes_remedia_anteriores` de otros ciclos) y tu conclusión. Si una CAPA anterior trató el mismo problema (p. ej. una cerrada
+  con una circular o declarada "No eficaz" en el muestreo), la NC es una **reincidencia**: pon su código en
+  `reincidencia_de` y haz que la causa raíz explique por qué la acción anterior no la eliminó.
+- Paso 4 · Cada acción lleva `presupuesto_soles` (entero; 0 si se ejecuta con recursos internos). Estímalo de forma
+  razonable y coherente con los montos de la bitácora; no lo dejes vacío.
+- Paso 8 · `cambios_sgpi`: qué documentos del SGPI se actualizan (p. ej. GB6-PRC-NC-01, SoA GB2-SOA-01, tablero
+  GB8-KPI-TAB-01, PTR GB1-PTR-01) o "Ninguno: motivo".
+- Los responsables son roles de la UNSA (OSI / DPO, Oficina de Tecnologías de Información, Oficina de Tesorería,
+  Coordinación de la Filial Camaná, etc.), uno por acción.
+- El semáforo RAG y el escalamiento a Rectorado (paso 7) los calcula el sistema: no los inventes.
+"""
+
 INSTRUCCIONES_VERIFICADOR = """Eres el Agente Verificador de Remedia. Ejecutas los pasos 5 (evidencia de cierre y
 verificación de eficacia) del skill de acciones correctivas, que se reproduce más abajo, y los literales d) y e)
 de la cláusula 10.2 de ISO/IEC 27001: revisar la eficacia de la acción y, si no fue eficaz, repetir el análisis.
@@ -103,9 +119,10 @@ def crear_evaluador():
     return crear_agente("evaluador", prompt, HERRAMIENTAS_EVALUADOR)
 
 
-def crear_planificador():
+def crear_planificador(ev=None):
     prompt = ("Eres el Agente Planificador de Remedia. Ejecutas el siguiente skill.\n\n"
               + _skill("acciones-correctivas") + ADAPTACION_PLANIFICADOR
+              + (ADAPTACION_UNSA if ev is not None and calculos.es_unsa(ev) else "")
               + "\n\n# Referencia precargada: criterios de acciones\n"
               + _referencia("acciones-correctivas/referencias/criterios-acciones.md"))
     return crear_agente("planificador", prompt, HERRAMIENTAS_REMEDIADOR)
@@ -143,15 +160,17 @@ def _plan_verificacion_automatico(ev: Evaluacion, codigos: list):
     sel = [r for r in ev.resultados if r.codigo in codigos]
     if not sel:
         return
-    plan = PlanAccion(evaluacion_id=ev.id, codigo=f"AC-{len(ev.planes) + 1:02d}", tipo="verificacion",
+    plan = PlanAccion(evaluacion_id=ev.id, codigo=calculos.siguiente_codigo(ev), tipo="verificacion",
                       titulo="Verificación de controles sin evidencia (generado por el orquestador)",
                       riesgo="Medio", contencion="No requiere: se trata de recopilar evidencia.",
                       indicador="Controles SE reevaluados / total SE × 100", meta="100 %",
-                      metodo="Revisión documental y nueva evaluación", verificacion_dias=30)
+                      metodo="Revisión documental y nueva evaluación", verificacion_dias=30,
+                      cambios_sgpi="Ninguno: solo se recopila evidencia")
     plan.brechas = sel
     plan.acciones.append(Accion(descripcion="Recopilar la evidencia de los controles listados y reevaluarlos",
                                 responsable="Oficial de datos personales", plazo_dias=60,
-                                evidencia_cierre="Nueva evaluación con los controles reclasificados"))
+                                evidencia_cierre="Nueva evaluación con los controles reclasificados",
+                                presupuesto=0))
     db.session.add(plan)
     db.session.commit()
 
@@ -194,7 +213,7 @@ def _fase_planificacion(ev: Evaluacion, reintentos: int):
     if not any(r.estado in calculos.BRECHAS for r in ev.resultados):
         return
     _fase(ev, "remediando", "Agente planificador elaborando los planes de acción correctiva")
-    planificador = crear_planificador()
+    planificador = crear_planificador(ev)
     ctx = Contexto(ev.id, "planificador")
     existentes = len(ev.planes)
     planificador.ejecutar(ctx, f"Elabora el plan de acciones correctivas del ciclo #{ev.id}."
@@ -244,6 +263,29 @@ def _marcar_error(evaluacion_id, mensaje):
     _fase(ev, "error", mensaje)
 
 
+# ---------------------------------------------------------------- paso 7 GB6-PRC-NC-01: escalamiento a Rectorado
+def escalar_plan(plan, motivo: str):
+    """Regla del procedimiento UNSA: todo plan en ROJO se escala a Rectorado. Lo decide el código, no el modelo."""
+    plan.escalado = date.today()
+    plan.escalamiento = motivo
+    db.session.commit()
+    registrar_traza(plan.evaluacion_id, "orquestador", "escalamiento", plan.codigo, "",
+                    f"{plan.codigo} en ROJO escalado a Rectorado (GB6-PRC-NC-01 paso 7): {motivo}")
+
+
+def revisar_escalamientos(ev) -> list[str]:
+    """Recorre los planes del ciclo y escala los que están en ROJO y aún no se escalaron. Devuelve los códigos."""
+    if not calculos.es_unsa(ev):
+        return []
+    nuevos = []
+    for p in ev.planes:
+        color, motivo = calculos.rag_plan(p)
+        if color == "ROJO" and not p.escalado:
+            escalar_plan(p, motivo)
+            nuevos.append(p.codigo)
+    return nuevos
+
+
 # ---------------------------------------------------------------- flujo 2: seguimiento y verificación
 def ejecutar_verificacion(seguimiento_id: int):
     seg = db.session.get(SeguimientoPlan, seguimiento_id)
@@ -268,6 +310,7 @@ def ejecutar_verificacion(seguimiento_id: int):
         seg.dictamen = seg.dictamen or resumen
         seg.procesamiento = "listo"
         db.session.commit()
+        revisar_escalamientos(plan.evaluacion)
     except AgenteDetenido as e:
         _error_seguimiento(seguimiento_id, ev_id, str(e))
     except Exception as e:

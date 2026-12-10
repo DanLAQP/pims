@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% block contenido %}
+<a class="volver" href="{{ url_for('web.inicio') }}">← Volver al inicio</a>
 <h1>Matriz unificada de controles</h1>
+<div class="aviso">Herramienta complementaria: es el catálogo de la autoevaluación PIMS. Usa la numeración de ISO/IEC 27701:2019; los planes CAPA de la UNSA citan la versión 2025 desde los hallazgos de auditoría.</div>
 <p class="tenue">Catálogo fijo que usa el agente evaluador (ISO/IEC 27701:2019 ↔ Ley 29733 / D.S. 016-2024-JUS). Bloque C = responsable, E = encargado.</p>
 <div class="tabla-scroll"><table>
   <thead><tr><th>ID</th><th>Bloque</th><th>Dominio</th><th>Ámbito</th><th>Control</th><th>Evidencia esperada</th><th>ISO/IEC 27701</th><th>Ley 29733 / Regl.</th></tr></thead>

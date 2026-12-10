@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block contenido %}
 <div class="cabecera">
-  <a class="boton" href="{{ url_for('web.ciclo', ev_id=ev.id) }}">Volver</a>
+  <a class="boton" href="{{ url_for('web.ciclo', ev_id=ev.id) }}">← Volver al ciclo</a>
   <button onclick="window.print()">Imprimir / PDF</button>
 </div>
 <article class="documento">{{ cuerpo|safe }}</article>

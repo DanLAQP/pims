@@ -110,6 +110,9 @@ class Evaluacion(db.Model):
     error = db.Column(db.Text)
     tokens_entrada = db.Column(db.Integer, default=0)
     tokens_salida = db.Column(db.Integer, default=0)
+    # Procedimiento interno que el agente debe cumplir además del skill ("" = genérico; "GB6-PRC-NC-01" = UNSA)
+    procedimiento = db.Column(db.String(30), default="")
+    prefijo_capa = db.Column(db.String(16), default="")  # p. ej. CAPA-26-004-R -> CAPA-26-004-R01
 
     resultados = db.relationship("ResultadoControl", backref="evaluacion", cascade="all, delete-orphan")
     planes = db.relationship(
@@ -192,7 +195,7 @@ plan_brecha = db.Table(
 class PlanAccion(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     evaluacion_id = db.Column(db.Integer, db.ForeignKey("evaluacion.id"), nullable=False)
-    codigo = db.Column(db.String(10), nullable=False)  # AC-01
+    codigo = db.Column(db.String(20), nullable=False)  # AC-01 | CAPA-26-004-R01
     tipo = db.Column(db.String(15), default="correctiva")  # correctiva | verificacion
     titulo = db.Column(db.String(300), nullable=False)
     riesgo = db.Column(db.String(5))
@@ -214,6 +217,12 @@ class PlanAccion(db.Model):
     medicion = db.Column(db.Text, default="")
     dictamen = db.Column(db.Text, default="")
     historial = db.Column(db.JSON, default=list)  # versiones anteriores del análisis
+    # GB6-PRC-NC-01 (UNSA): paso 3, paso 7 y paso 8
+    nc_similares = db.Column(db.Text, default="")  # revisión de NC similares y reincidencias
+    reincidencia_de = db.Column(db.String(60), default="")  # CAPA/NC anterior que reincide
+    cambios_sgpi = db.Column(db.Text, default="")  # documentos del SGPI que se actualizan
+    escalado = db.Column(db.Date)  # fecha de escalamiento a Rectorado
+    escalamiento = db.Column(db.Text, default="")  # motivo registrado
 
     seguimientos = db.relationship("SeguimientoPlan", backref="plan", cascade="all, delete-orphan",
                                    order_by="SeguimientoPlan.id")
@@ -228,6 +237,7 @@ class Accion(db.Model):
     descripcion = db.Column(db.Text, nullable=False)
     responsable = db.Column(db.String(120), nullable=False)
     plazo_dias = db.Column(db.Integer, nullable=False)
+    presupuesto = db.Column(db.Integer)  # soles (GB6-PRC-NC-01 paso 4); 0 = recursos internos
     evidencia_cierre = db.Column(db.Text, default="")  # evidencia esperada
     evidencia_presentada = db.Column(db.Text, default="")
     fecha_cierre = db.Column(db.Date)
@@ -259,3 +269,33 @@ class TrazaAgente(db.Model):
     nombre = db.Column(db.String(80), default="")
     entrada = db.Column(db.Text, default="")
     salida = db.Column(db.Text, default="")
+
+
+class Conversacion(db.Model):
+    """Chat de consulta con el agente sobre acciones correctivas (base docs_para_modelo + ciclo opcional)."""
+    id = db.Column(db.Integer, primary_key=True)
+    titulo = db.Column(db.String(200), default="Nueva consulta")
+    evaluacion_id = db.Column(db.Integer, db.ForeignKey("evaluacion.id", ondelete="SET NULL"))  # ciclo de contexto
+    creado = db.Column(db.DateTime(timezone=True), default=ahora)
+    tokens_entrada = db.Column(db.Integer, default=0)
+    tokens_salida = db.Column(db.Integer, default=0)
+
+    evaluacion = db.relationship("Evaluacion")
+    mensajes = db.relationship("MensajeChat", backref="conversacion", cascade="all, delete-orphan",
+                               order_by="MensajeChat.id")
+
+
+class MensajeChat(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    conversacion_id = db.Column(db.Integer, db.ForeignKey("conversacion.id"), nullable=False)
+    ts = db.Column(db.DateTime(timezone=True), default=ahora)
+    rol = db.Column(db.String(10), nullable=False)  # user | assistant
+    texto = db.Column(db.Text, default="")
+    estado = db.Column(db.String(12), default="listo")  # pendiente | procesando | listo | error
+    herramientas = db.Column(db.JSON, default=list)  # [{nombre, entrada, resumen}] -> traza auditable
+    fuentes = db.Column(db.JSON, default=list)  # documentos consultados
+
+    def to_dict(self):
+        return {"id": self.id, "rol": self.rol, "texto": self.texto, "estado": self.estado,
+                "herramientas": self.herramientas or [], "fuentes": self.fuentes or [],
+                "ts": self.ts.isoformat() if self.ts else None}

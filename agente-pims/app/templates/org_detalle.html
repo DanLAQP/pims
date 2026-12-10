@@ -5,41 +5,89 @@
     <h1>{{ org.nombre }}</h1>
     <p class="tenue">{{ org.sector }} · {{ org.tamano }} · Rol: <b>{{ org.rol }}</b> · Alcance: {{ org.alcance }}</p>
   </div>
+  {% if 'UNSA' not in org.nombre %}
   <form method="post" action="{{ url_for('web.org_eliminar', org_id=org.id) }}" class="en-linea"
         onsubmit="return confirm('¿Eliminar la organización con todos sus ciclos y planes?')">
     <input type="hidden" name="csrf" value="{{ csrf_token }}">
     <button class="peligro">Eliminar</button>
   </form>
+  {% endif %}
 </div>
 
 <section class="tarjeta destacada">
   <h2>Nuevo ciclo de acciones correctivas</h2>
-  <p class="tenue">Entrada A1 del skill: las brechas del informe de evaluación (Priva). Pegue la sección 5 «Brechas y recomendaciones» o suba el informe completo en Markdown.</p>
+  <form method="post" action="{{ url_for('web.org_demo_unsa') }}" class="en-linea">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <button class="primario">Nuevo ciclo con la auditoría AUD-2026-004 (8 hallazgos)</button>
+    <small class="tenue">Procedimiento GB6-PRC-NC-01 · planes CAPA-26-004-R01…</small>
+    <label><input type="checkbox" name="confirmar_duplicado" value="1"> crear otro aunque ya exista</label>
+  </form>
+  <p class="tenue">Otras entradas de no conformidades: el reporte .xlsx de auditorías (GB3) o incidentes (GB4) exportado del PIMS, o una tabla de hallazgos en Markdown.</p>
+  <h3>Importar reporte .xlsx del sistema PIMS (auditorías GB3 · incidentes GB4)</h3>
+    <form method="post" action="{{ url_for('web.importar_xlsx', org_id=org.id) }}" enctype="multipart/form-data" class="rejilla">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <label>Reporte .xlsx<input type="file" name="archivo_xlsx" accept=".xlsx" required></label>
+      <label>Código de auditoría<input name="auditoria" placeholder="AUD-2026-013 (vacío = la más reciente abierta)"></label>
+      <label>Fecha de inicio del plan<input type="date" name="fecha_inicio"></label>
+      <label><input type="checkbox" name="aplicar_gb6" value="1" {% if 'UNSA' in org.nombre %}checked{% endif %}>
+        Aplicar procedimiento GB6-PRC-NC-01 (presupuesto, NC similares, RAG, escalamiento)</label>
+      <label><input type="checkbox" name="solo_datos_personales" value="1" checked> Incidentes: solo con datos personales</label>
+      <label><input type="checkbox" name="solo_abiertos" value="1"> Incidentes: solo pendientes</label>
+      <p class="tenue ancho">Del reporte de incidentes solo se leen los campos del incidente; los datos del representante y los contactos no se cargan.</p>
+      <label class="ancho"><input type="checkbox" name="confirmar_duplicado" value="1"> Importar aunque ya exista un ciclo con los mismos hallazgos</label>
+      <button class="primario">Importar reporte</button>
+    </form>
+  <details>
+    <summary><b>…o pegue / suba una tabla de hallazgos en Markdown</b></summary>
   <form method="post" action="{{ url_for('web.importar', org_id=org.id) }}" enctype="multipart/form-data" class="rejilla">
     <input type="hidden" name="csrf" value="{{ csrf_token }}">
-    <label>Nombre del informe<input name="nombre_informe" placeholder="Informe Priva, octubre 2026"></label>
+    <label>Nombre del informe<input name="nombre_informe" placeholder="Informe de auditoría AUD-2026-0xx"></label>
     <label>Fecha de inicio del plan<input type="date" name="fecha_inicio"></label>
     <label>Archivo .md<input type="file" name="archivo" accept=".md,.txt"></label>
     <label class="ancho">…o pegue la tabla de brechas
       <textarea name="texto" rows="6" placeholder="| # | ID control | Brecha | Riesgo | Recomendación | Responsable sugerido | Plazo |"></textarea></label>
+    <label class="ancho"><input type="checkbox" name="confirmar_duplicado" value="1"> Importar aunque ya exista un ciclo con los mismos hallazgos</label>
     <button class="primario">Importar brechas</button>
   </form>
+  </details>
 </section>
 
 <section class="tarjeta">
   <h2>Ciclos de remediación</h2>
-  {% for ev in org.evaluaciones %}
-    <p><a href="{{ url_for('web.ciclo', ev_id=ev.id) }}">#{{ ev.id }}</a> · {{ ev.fecha_inicio or ev.creado.strftime('%Y-%m-%d') }} ·
-      {{ ev.informe_origen or ev.origen }} · {{ ev.estado }} · {{ ev.resultados|length }} brechas · {{ ev.planes|length }} planes</p>
-  {% else %}<p class="tenue">Sin ciclos.</p>{% endfor %}
+  {% if org.evaluaciones %}
+  <div class="tabla-scroll"><table>
+    <thead><tr><th>Ciclo</th><th>Origen</th><th>Inicio</th><th>Estado</th><th>Brechas</th><th>Planes</th><th>Semáforo</th></tr></thead>
+    <tbody>
+    {% for ev in org.evaluaciones %}
+      {% set t = tablero(ev) %}
+      <tr>
+        <td><a href="{{ url_for('web.ciclo', ev_id=ev.id) }}"><b>#{{ ev.id }}</b></a></td>
+        <td><a href="{{ url_for('web.ciclo', ev_id=ev.id) }}">{{ ev.informe_origen or ev.origen }}</a></td>
+        <td>{{ ev.fecha_inicio or ev.creado.strftime('%Y-%m-%d') }}</td>
+        <td><span class="pastilla {{ 'verde' if ev.estado == 'completada' else 'rojo' if ev.estado == 'error' else 'ambar' }}">{{ ev.estado }}</span></td>
+        <td>{{ ev.resultados|length }}</td><td>{{ ev.planes|length }}</td>
+        <td>{% if ev.planes and t.rag %}{% for c, n in t.rag.items() if n %}<span class="pastilla rag-{{ c }}">{{ c }} {{ n }}</span> {% endfor %}{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="tenue">Aún no hay ciclos. Cree uno con la auditoría AUD-2026-004 o importe un reporte del PIMS.</p>{% endif %}
 </section>
 
-<details class="tarjeta">
-  <summary><b>Opcional: generar las brechas con el agente evaluador (Priva)</b></summary>
-  <p class="tenue">Si no tiene un informe, el agente evaluador puede diagnosticar la organización ({{ n_casillas }} casillas) con el inventario de tratamientos y las evidencias de abajo; Remedia planifica a continuación.</p>
-  <form method="post" action="{{ url_for('web.evaluar', org_id=org.id) }}">
+<details class="tarjeta complementaria" id="autoevaluacion">
+  <summary><b>Herramientas complementarias · Autoevaluación PIMS</b> <span class="pastilla gris">fuera del flujo GB6</span></summary>
+  <p>El agente evaluador (skill <code>evaluacion-pims</code>) diagnostica a la UNSA desde cero contra la matriz de controles
+    ({{ n_casillas }} casillas) usando el inventario de tratamientos y las evidencias de abajo. Genera un <b>informe de brechas</b>
+    descargable y, a continuación, Remedia arma el plan correctivo con el procedimiento GB6-PRC-NC-01 (planes <code>CAPA-AA-AE-R01…</code>).</p>
+  <div class="aviso">
+    Úsela como diagnóstico previo o para contrastar con la auditoría. Tenga en cuenta: <b>1)</b> evaluar y auditar corresponde a GB3;
+    las entradas oficiales de GB6 son la auditoría y los incidentes · <b>2)</b> la matriz usa la numeración de ISO/IEC 27701:<b>2019</b>
+    (la UNSA trabaja con la versión 2025) · <b>3)</b> revisa todas las casillas, por lo que consume bastante más cuota del modelo que una planificación.
+  </div>
+  <form method="post" action="{{ url_for('web.evaluar', org_id=org.id) }}"
+        onsubmit="return confirm('La autoevaluación revisa {{ n_casillas }} casillas y consume bastante cuota del modelo. ¿Continuar?')">
     <input type="hidden" name="csrf" value="{{ csrf_token }}">
-    <button {% if not org.tratamientos %}disabled title="Agregue al menos un tratamiento"{% endif %}>Evaluar y luego planificar</button>
+    <button class="primario" {% if not org.tratamientos %}disabled title="Agregue al menos un tratamiento"{% endif %}>Ejecutar autoevaluación y luego planificar</button>
   </form>
 
   {% if org.descripcion %}<h3>Prácticas declaradas</h3><p class="pre">{{ org.descripcion }}</p>{% endif %}

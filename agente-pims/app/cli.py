@@ -29,6 +29,9 @@ def marcar_ejecuciones_huerfanas():
         ev.estado, ev.error = "error", "Ejecución interrumpida por reinicio del servicio."
     for s in SeguimientoPlan.query.filter(SeguimientoPlan.procesamiento.in_(["pendiente", "procesando"])):
         s.procesamiento, s.dictamen = "error", "Verificación interrumpida por reinicio del servicio."
+    from .models import MensajeChat
+    for m in MensajeChat.query.filter(MensajeChat.estado.in_(["pendiente", "procesando"])):
+        m.estado, m.texto = "error", "Respuesta interrumpida por reinicio del servicio. Vuelva a preguntar."
     db.session.commit()
 
 
@@ -108,6 +111,59 @@ def importar_informe_demo(org) -> Evaluacion:
     return ev
 
 
+def crear_demo_unsa() -> Organizacion:
+    """Caso del Grupo B6: SGPI multisede de la UNSA (información sintética de docs/docs_para_modelo)."""
+    org = Organizacion(
+        nombre="Universidad Nacional de San Agustín de Arequipa – UNSA (caso sintético GB6)",
+        sector="Educación superior pública",
+        tamano="Sede central Arequipa + filiales Camaná y El Pedregal (Majes)", rol="responsable",
+        alcance="SGPI v3.0 multisede: Admisión de Pregrado y Planilla de Remuneraciones (ISO/IEC 27701:2025)",
+        descripcion=("SGPI recertificado en 2025 (SoA Tablas A.1 + A.3). La auditoría interna AUD-2026-004 "
+                     "(2026-09-14 al 2026-10-30) registró 8 hallazgos: 2 NC mayores, 3 NC menores y 3 observaciones, "
+                     "con 18 CAPAs (12 ROJO, 6 ÁMBAR) por S/ 291 200. Hay 20 CAPAs vencidas en el acumulado y la "
+                     "recertificación de diciembre de 2026 queda condicionada a un plan de cierre semanal con "
+                     "escalamiento a Rectorado. Responsable del SGPI: OSI / DPO. Procedimiento: GB6-PRC-NC-01; "
+                     "bitácora: GB6-REG-CAPA-01."))
+    for t in [
+        dict(nombre="Admisión de Pregrado", finalidad="Selección e ingreso de postulantes",
+             titulares="Postulantes", categorias_datos="Identificación, biométricos, notas, datos socioeconómicos",
+             datos_sensibles=True, base_legal="Ley Universitaria y consentimiento", encargados="Proveedor de "
+             "biométricos descentralizados", transferencia_internacional=False, conservacion="Según POL-RET-2024",
+             sistema="admision.unsa.edu.pe", inscrito_rnpdp="si"),
+        dict(nombre="Planilla de Remuneraciones", finalidad="Gestión de remuneraciones del personal",
+             titulares="Docentes y administrativos (incluye CAS)", categorias_datos="Identificación, cuentas "
+             "bancarias, descansos médicos", datos_sensibles=True, base_legal="Relación laboral",
+             encargados="", transferencia_internacional=False, conservacion="Según POL-RET-2024",
+             sistema="Sistema de planillas y BD legacy de Tesorería", inscrito_rnpdp="si"),
+    ]:
+        org.tratamientos.append(Tratamiento(**t))
+    db.session.add(org)
+    db.session.commit()
+    return org
+
+
+def organizacion_unsa() -> Organizacion:
+    """Remedia está dedicado a la UNSA: devuelve su organización y la crea (sin ciclos) si aún no existe."""
+    org = Organizacion.query.filter(Organizacion.nombre.like("%UNSA%")).order_by(Organizacion.id).first()
+    return org or crear_demo_unsa()
+
+
+def importar_informe_unsa(org) -> Evaluacion:
+    """Ciclo de remediación con los 8 hallazgos de AUD-2026-004 (entrada A1)."""
+    from datetime import date
+    from pathlib import Path
+
+    from .importador import importar_brechas
+    ruta = Path(__file__).parent / "datos" / "informe-unsa-aud-2026-004.md"
+    ev = Evaluacion(organizacion_id=org.id, origen="importado", fecha_inicio=date.today(),
+                    informe_origen="Auditoría interna AUD-2026-004 – GB3-INF-AUD-01 v10.0 (UNSA, sintético)",
+                    procedimiento="GB6-PRC-NC-01", prefijo_capa="CAPA-26-004-R")
+    db.session.add(ev)
+    db.session.commit()
+    importar_brechas(ev, ruta.read_text(encoding="utf-8"))
+    return ev
+
+
 def registrar(app):
     @app.cli.command("sembrar-controles")
     def _sembrar():
@@ -120,6 +176,19 @@ def registrar(app):
         """Crea la organización ficticia NovaSalud para probar el agente."""
         org = crear_demo_novasalud()
         click.echo(f"Organización demo creada: #{org.id} {org.nombre}")
+
+    @app.cli.command("demo-unsa")
+    def _demo_unsa():
+        """Crea el caso UNSA (GB6) con los 8 hallazgos de AUD-2026-004 importados."""
+        org = crear_demo_unsa()
+        ev = importar_informe_unsa(org)
+        click.echo(f"UNSA creada: organización #{org.id}, ciclo #{ev.id} con {len(ev.resultados)} brechas")
+
+    @app.cli.command("recargar-conocimiento")
+    def _recargar():
+        """Vuelve a indexar docs/docs_para_modelo para el chat."""
+        from . import conocimiento
+        click.echo(conocimiento.base(recargar=True).resumen())
 
     @app.cli.command("evaluar")
     @click.argument("organizacion_id", type=int)

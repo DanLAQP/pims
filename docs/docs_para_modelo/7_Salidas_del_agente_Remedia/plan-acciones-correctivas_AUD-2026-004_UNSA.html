@@ -1,0 +1,1027 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <title>Remedia · Acciones correctivas PIMS</title>
+  <style>:root {
+  --fondo: #f6f7f9; --superficie: #fff; --texto: #1d2330; --tenue: #5d6575; --borde: #dde1e8;
+  --primario: #1f5fbf; --primario-txt: #fff; --peligro: #b3261e;
+  --verde: #1e8e3e; --ambar: #c27c0e; --rojo: #c5221f; --gris: #8a92a0;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fondo: #12151b; --superficie: #1b2029; --texto: #e6e9ef; --tenue: #9aa3b2; --borde: #2c3340;
+    --primario: #5b9cf5; --primario-txt: #0b1220; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fondo); color: var(--texto); }
+a { color: var(--primario); }
+main { max-width: 1200px; margin: 0 auto; padding: 16px; }
+footer { text-align: center; color: var(--tenue); font-size: 12px; padding: 24px 16px; }
+.barra { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
+  padding: 10px 16px; background: var(--superficie); border-bottom: 1px solid var(--borde); }
+.barra nav { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.marca { font-weight: 700; text-decoration: none; color: var(--texto); }
+.marca small { font-weight: 400; color: var(--tenue); margin-left: 6px; }
+h1 { font-size: 22px; margin: 8px 0; } h2 { font-size: 17px; margin-top: 0; }
+.tenue { color: var(--tenue); }
+.pre { white-space: pre-wrap; }
+.cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.tarjeta { background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.estrecha { max-width: 380px; margin: 40px auto; }
+button, .boton { font: inherit; padding: 7px 14px; border-radius: 7px; border: 1px solid var(--borde);
+  background: var(--superficie); color: var(--texto); cursor: pointer; text-decoration: none; display: inline-block; }
+.primario { background: var(--primario); color: var(--primario-txt); border-color: var(--primario); }
+.peligro { color: var(--peligro); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.enlace { border: 0; background: none; color: var(--primario); padding: 0; }
+.en-linea { display: inline; }
+input, select, textarea { font: inherit; width: 100%; padding: 7px 9px; border: 1px solid var(--borde); border-radius: 7px;
+  background: var(--fondo); color: var(--texto); margin-top: 4px; }
+label { display: block; margin-bottom: 10px; font-size: 14px; }
+label.check { display: flex; gap: 8px; align-items: center; } label.check input { width: auto; margin: 0; }
+.rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 16px; align-items: end; }
+.rejilla .ancho { grid-column: 1 / -1; }
+details summary { cursor: pointer; margin: 8px 0; }
+.tabla-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--borde); }
+th { color: var(--tenue); font-weight: 600; white-space: nowrap; }
+.aviso { padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; border: 1px solid var(--borde); background: var(--superficie); }
+.aviso.error { border-color: var(--rojo); color: var(--rojo); } .aviso.ok { border-color: var(--verde); }
+.pastilla { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; border: 1px solid var(--borde); }
+.pastilla.verde, .kpi.verde b { color: var(--verde); } .pastilla.ambar, .kpi.ambar b { color: var(--ambar); }
+.pastilla.rojo, .kpi.rojo b { color: var(--rojo); } .pastilla.gris { color: var(--gris); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; padding: 12px 14px; }
+.kpi span { display: block; color: var(--tenue); font-size: 13px; } .kpi b { font-size: 24px; }
+.barra-dom { display: grid; grid-template-columns: minmax(140px, 260px) 1fr 60px; gap: 10px; align-items: center; margin: 6px 0; }
+.pista { height: 10px; background: var(--fondo); border: 1px solid var(--borde); border-radius: 99px; overflow: hidden; }
+.relleno { display: block; height: 100%; } .relleno.verde { background: var(--verde); }
+.relleno.ambar { background: var(--ambar); } .relleno.rojo { background: var(--rojo); } .relleno.gris { background: var(--gris); }
+.valor { text-align: right; font-variant-numeric: tabular-nums; }
+.estado, .riesgo { font-weight: 600; font-size: 12px; }
+.estado.NC, .riesgo.Alto { color: var(--rojo); } .estado.P, .riesgo.Medio { color: var(--ambar); }
+.estado.SE { color: var(--gris); } .estado.C, .riesgo.Bajo { color: var(--verde); }
+.fases { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; }
+.fases li { padding: 6px 12px; border-radius: 99px; border: 1px solid var(--borde); color: var(--tenue); font-size: 13px; }
+.fases li.activa { border-color: var(--primario); color: var(--primario); font-weight: 600; }
+.fases li.hecha { color: var(--verde); border-color: var(--verde); }
+.plan { border-top: 1px solid var(--borde); padding: 4px 0; }
+.evidencia { border-top: 1px solid var(--borde); padding-top: 8px; }
+.traza pre { white-space: pre-wrap; max-width: 520px; font-size: 12px; }
+.traza tr.t-fase td { font-weight: 600; } .traza tr.t-error td { color: var(--rojo); }
+.documento { background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; padding: 24px; overflow-x: auto; }
+@media (max-width: 640px) { .barra-dom { grid-template-columns: 1fr 50px; } .barra-dom .pista { grid-column: 1 / -1; grid-row: 2; } }
+@media print { .barra, .cabecera, footer { display: none; } .documento { border: 0; } }
+/* --- Remedia --- */
+.destacada { border-color: var(--primario); }
+.dos-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.kpi small { display: block; color: var(--tenue); font-size: 12px; }
+.relleno.est-Abierta { background: var(--gris); } .relleno.est-En-curso { background: var(--primario); }
+.relleno.est-Cerrada { background: var(--ambar); } .relleno.est-Eficaz { background: var(--verde); }
+.relleno.est-No-eficaz { background: var(--rojo); }
+.pastilla.est-Eficaz, .verde-txt { color: var(--verde); } .pastilla.est-No-eficaz { color: var(--rojo); }
+.pastilla.est-Cerrada { color: var(--ambar); } .pastilla.est-En-curso { color: var(--primario); }
+.crono { display: grid; grid-template-columns: 60px 1fr 50px; gap: 10px; align-items: center; margin: 5px 0; }
+.pista-crono { position: relative; height: 14px; background: var(--fondo); border: 1px solid var(--borde); border-radius: 4px; }
+.barra-crono { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; opacity: .8; }
+.riesgo-Alto { background: var(--rojo); } .riesgo-Medio { background: var(--ambar); } .riesgo-Bajo { background: var(--verde); }
+.marca-cont { position: absolute; top: -3px; bottom: -3px; width: 3px; background: var(--primario); }
+.marca-verif { position: absolute; top: 1px; width: 10px; height: 10px; background: var(--texto); transform: translateX(-5px) rotate(45deg); }
+.ley-barra, .ley-cont, .ley-verif { display: inline-block; vertical-align: middle; margin-left: 6px; }
+.ley-barra { width: 18px; height: 8px; background: var(--rojo); opacity: .8; }
+.ley-cont { width: 3px; height: 12px; background: var(--primario); }
+.ley-verif { width: 8px; height: 8px; background: var(--texto); transform: rotate(45deg); }
+.porques { color: var(--tenue); font-size: 14px; }
+.dictamen { border-left: 3px solid var(--primario); padding-left: 10px; }
+.seguimientos { font-size: 14px; } .form-seg { margin-top: 8px; }
+h3 { font-size: 15px; margin: 14px 0 6px; }
+/* ---- Chat Consultor CAPA ---- */
+.pequeno { font-size: 12.5px; }
+.chat-app { display: grid; grid-template-columns: 260px 1fr; gap: 16px; align-items: start; }
+.chat-app.captura { grid-template-columns: 1fr; } .chat-app.captura .chat-lista { display: none; }
+.chat-lista { display: flex; flex-direction: column; gap: 6px; position: sticky; top: 12px; max-height: calc(100vh - 90px); overflow-y: auto; }
+.chat-item { display: block; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--borde); background: var(--superficie);
+  color: var(--texto); text-decoration: none; font-size: 13.5px; }
+.chat-item small { display: block; color: var(--tenue); font-size: 11.5px; }
+.chat-item.activo { border-color: var(--primario); box-shadow: inset 3px 0 0 var(--primario); }
+.chat-panel { background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.chat-cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--borde); padding-bottom: 8px; }
+.chat-cabecera h1 { margin: 0; } .chat-cabecera h1 small { font-size: 14px; font-weight: 400; }
+.chat-cabecera p { margin: 4px 0 0; }
+.chat-opciones { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; } .chat-opciones label { margin: 0; min-width: 260px; }
+.chat-mensajes { display: flex; flex-direction: column; gap: 12px; padding: 14px 2px; min-height: 260px; max-height: calc(100vh - 330px); overflow-y: auto; }
+.chat-app.captura .chat-mensajes { max-height: none; }
+.chat-vacio { margin: auto; }
+.burbuja { max-width: 88%; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--borde); line-height: 1.5; }
+.burbuja .quien { font-size: 11.5px; font-weight: 700; color: var(--tenue); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .03em; }
+.burbuja.usuario { align-self: flex-end; background: color-mix(in srgb, var(--primario) 12%, var(--superficie)); border-color: color-mix(in srgb, var(--primario) 35%, var(--borde)); }
+.burbuja.agente { align-self: flex-start; background: var(--fondo); }
+.burbuja.agente.error { border-color: var(--rojo); }
+.burbuja .md > :first-child { margin-top: 0; } .burbuja .md > :last-child { margin-bottom: 0; }
+.burbuja .md table { margin: 8px 0; background: var(--superficie); } .burbuja .md p { margin: 6px 0; }
+.burbuja .md ul, .burbuja .md ol { padding-left: 20px; margin: 6px 0; }
+.fuentes { margin-top: 8px; font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.herr { font-size: 12px; color: var(--tenue); } .herr ul { margin: 4px 0; padding-left: 18px; } .herr code { color: var(--texto); }
+.pensando::after { content: " ●"; animation: parpadeo 1s infinite; } @keyframes parpadeo { 50% { opacity: .2; } }
+.sugeridas { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } .sugeridas p { width: 100%; margin: 0; }
+.chip { font-size: 13px; padding: 5px 10px; border-radius: 99px; text-align: left; }
+.chat-entrada { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.chat-entrada textarea { resize: vertical; margin: 0; }
+@media (max-width: 800px) { .chat-app { grid-template-columns: 1fr; } .chat-lista { position: static; max-height: none; } }
+.sugeridas[hidden] { display: none; }
+
+/* GB6-PRC-NC-01: semáforo RAG */
+.pastilla.rag-ROJO{background:#fde2e1;color:#a61b1b;font-weight:600}
+.pastilla.rag-ÁMBAR{background:#fff1d6;color:#8a5a00;font-weight:600}
+.pastilla.rag-VERDE{background:#ddf4e4;color:#1d6b35;font-weight:600}
+.pasos-gb6{columns:2;margin:.4rem 0 1rem 1.2rem;font-size:.92rem}
+.pasos-gb6 li{margin:.15rem 0;break-inside:avoid}
+form.en-linea{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+</style>
+</head>
+<body>
+<header class="barra">
+  <a class="marca" href="/">Remedia <small>Acciones correctivas PIMS · ISO/IEC 27701 · Ley 29733</small></a>
+  
+  <nav>
+    <a href="/">UNSA</a>
+    <a href="/chat">Chat CAPA</a>
+    <a href="/controles">Matriz de controles</a>
+    <a href="/arquitectura">Arquitectura</a>
+    <form method="post" action="/logout" class="en-linea">
+      <input type="hidden" name="csrf" value="IBfJlIsqe4wqnLtu4Ton1lz6xT_lcggxyg0M4j98Rn8">
+      <button class="enlace">Salir</button>
+    </form>
+  </nav>
+  
+</header>
+<main>
+  
+    
+  
+  
+<div class="cabecera">
+  <a class="boton" href="/ciclos/1">Volver</a>
+  <button onclick="window.print()">Imprimir / PDF</button>
+</div>
+<article class="documento"><h1>Plan de acciones correctivas PIMS</h1>
+<h2>ISO/IEC 27701 (cl. 10 / 27001 cl. 10.2) y Ley N.° 29733</h2>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Valor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Organización</td>
+<td>Universidad Nacional de San Agustín de Arequipa – UNSA (caso sintético GB6)</td>
+</tr>
+<tr>
+<td>Informe de origen</td>
+<td>Auditoría interna AUD-2026-004 – GB3-INF-AUD-01 v10.0 (UNSA, sintético)</td>
+</tr>
+<tr>
+<td>Fecha de inicio del plan</td>
+<td>2026-12-08</td>
+</tr>
+<tr>
+<td>Brechas recibidas</td>
+<td>NC: 5 · P: 3 · SE: 0</td>
+</tr>
+<tr>
+<td>Planes generados</td>
+<td>8 (contención inmediata en 8)</td>
+</tr>
+<tr>
+<td>Procedimiento interno</td>
+<td>GB6-PRC-NC-01 (8 pasos; semáforo RAG y escalamiento a Rectorado)</td>
+</tr>
+<tr>
+<td>Presupuesto total</td>
+<td>S/ 285,600</td>
+</tr>
+<tr>
+<td>Semáforo RAG</td>
+<td>ROJO 0 · ÁMBAR 8 · VERDE 0</td>
+</tr>
+<tr>
+<td>Generado por</td>
+<td>Remedia (agente de acciones correctivas)</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>Este plan es una propuesta técnica orientativa y no constituye asesoría legal vinculante.</p>
+</blockquote>
+<h2>1. Resumen</h2>
+<ul>
+<li>Planes por horizonte: 0–3 meses 5 · 3–6 meses 3 · 6–12 meses 0</li>
+<li>Causas raíz más frecuentes: Tecnología (4), Gobierno (3), Procedimiento (1)</li>
+<li>Plan de acciones correctivas consolidado para el SGPI v3.0 multisede de la UNSA (Ciclo #1, auditoría AUD-2026-004). Se han formulado 8 planes (CAPA-26-004-R01 a CAPA-26-004-R08) para cubrir el 100% de las brechas NC y P. Causa raíz predominante: fallas de Gobierno y Tecnología por falta de supervisión descentralizada en filiales y controles informáticos nominativos. Dependencia crítica: CAPA-26-004-R01 (Plan de cierre semanal con reporte a Rectorado). Presupuesto total asignado: S/ 285,600. Reincidencias tratadas: CAPA-25-001-02 (Camaná/MDM) y CAPA-2022-002-04 (Tesorería). Este plan es una propuesta técnica orientativa y no constituye asesoría legal vinculante.</li>
+</ul>
+<h2>2. Contención inmediata (≤ 7 días)</h2>
+<table>
+<thead>
+<tr>
+<th>Plan</th>
+<th>Brecha</th>
+<th>Acción de contención</th>
+<th>Responsable</th>
+<th>Fecha límite</th>
+<th>Ejecutada</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CAPA-26-004-R01</td>
+<td>H-08</td>
+<td>Emisión de Resolución Rectoral de priorización y congelamiento de plazos administrativos para atención inmediata de las 20 CAPAs vencidas.</td>
+<td>Órgano de Control Institucional</td>
+<td>2026-12-15</td>
+<td>—</td>
+</tr>
+<tr>
+<td>CAPA-26-004-R02</td>
+<td>H-01</td>
+<td>Bloqueo temporal de descargas de padrones de postulantes en formato no cifrado en los servidores de la Filial Camaná.</td>
+<td>Oficina de Tecnologías de Información</td>
+<td>2026-12-13</td>
+<td>—</td>
+</tr>
+<tr>
+<td>CAPA-26-004-R03</td>
+<td>H-02</td>
+<td>Cambio inmediato de contraseñas de las cuentas TES-GEN-01/02 con supervisión presencial diaria de las operaciones de caja.</td>
+<td>Oficina de Tesorería</td>
+<td>2026-12-11</td>
+<td>2026-12-08</td>
+</tr>
+<tr>
+<td>CAPA-26-004-R04</td>
+<td>H-04</td>
+<td>Deshabilitar temporalmente el perfil de auto-aprobación de actas en el módulo de notas, requiriendo validación por el Director de Departamento Académico.</td>
+<td>Oficina de Tecnologías de Información</td>
+<td>2026-12-13</td>
+<td>—</td>
+</tr>
+<tr>
+<td>CAPA-26-004-R05</td>
+<td>H-06</td>
+<td>Revocación temporal inmediata de los accesos VPN a las 12 cuentas externas hasta su enrolamiento en MFA.</td>
+<td>Oficina de Tecnologías de Información</td>
+<td>2026-12-11</td>
+<td>—</td>
+</tr>
+<tr>
+<td>CAPA-26-004-R06</td>
+<td>H-03</td>
+<td>Establecer un flujo manual provisorio atendido por la mesa de partes digital para solicitudes de portabilidad mientras concluye el software.</td>
+<td>Oficina de Tecnologías de Información</td>
+<td>2026-12-15</td>
+<td>—</td>
+</tr>
+<tr>
+<td>CAPA-26-004-R07</td>
+<td>H-05</td>
+<td>Verificación manual y cifrado directo por BitLocker local en las laptops de filiales que almacenan o procesan datos personales sensibles.</td>
+<td>Filial Camaná</td>
+<td>2026-12-15</td>
+<td>—</td>
+</tr>
+<tr>
+<td>CAPA-26-004-R08</td>
+<td>H-07</td>
+<td>Restringir los permisos de lectura a la carpeta física de blobs escaneados exclusivamente al servidor de aplicaciones de Tesorería.</td>
+<td>Oficina de Tesorería</td>
+<td>2026-12-15</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h2>3. Planes de acción</h2>
+<h3>CAPA-26-004-R01 – Plan de cierre semanal de CAPAs vencidas y evaluación de eficacia 2024–2025</h3>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Detalle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Brechas / controles</td>
+<td>H-08 · G1, G2</td>
+</tr>
+<tr>
+<td>Riesgo</td>
+<td>Alto</td>
+</tr>
+<tr>
+<td>Estado</td>
+<td>Abierta</td>
+</tr>
+<tr>
+<td>Semáforo RAG</td>
+<td>ÁMBAR – En curso dentro del plazo</td>
+</tr>
+<tr>
+<td>NC similares (paso 3)</td>
+<td>Revisadas CAPA-26-004-17 y CAPA-26-004-18 en la bitácora GB6. Se constató que los cierres de CAPAs 2024-2025 no incluyeron métrica de eficacia, permitiendo la reaparición de hallazgos en Tesorería y Filiales.</td>
+</tr>
+<tr>
+<td>Reincidencia de</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Causa raíz</td>
+<td>Gobierno: El gobierno del SGPI carecía de un procedimiento formal de seguimiento semanal con reporte a la alta dirección y escalamiento rectoral ante demoras en el cierre de CAPAs.</td>
+</tr>
+<tr>
+<td>Porqués</td>
+<td>1. ¿Por qué vencieron 20 CAPAs sin cierre? Porque las áreas operativas postergaron la ejecución de las acciones comprometidas. 2. ¿Por qué las áreas postergaron la ejecución? Porque no existía un mecanismo de seguimiento continuo ni supervisión semanal de los compromisos. 3. ¿Por qué no había seguimiento continuo? Porque las revisiones del SGPI se realizaban únicamente de forma semestral en auditorías. 4. ¿Por me no se alertó el retraso? Porque el tablero de control GB8 no enviaba alertas de escalamiento automático a Rectorado. 5. ¿Por qué no había alertas de escalamiento? Porque el procedimiento GB6-PRC-NC-01 no formalizaba el reporte semanal a Rectorado para el semáforo ROJO.</td>
+</tr>
+<tr>
+<td>Contención</td>
+<td>Emisión de Resolución Rectoral de priorización y congelamiento de plazos administrativos para atención inmediata de las 20 CAPAs vencidas.</td>
+</tr>
+<tr>
+<td>Acciones</td>
+<td>Presentar a Rectorado el plan de cierre consolidado de las 20 CAPAs vencidas con hitos semanales de avance hasta febrero de 2027. – Órgano de Control Institucional – 2027-01-07 – S/ 4,800 (Abierta)<br>Ejecutar la medición de eficacia de las CAPAs cerradas en el periodo 2024–2025 mediante muestreo dirigido con verificación de reincidencia. – OSI / DPO – 2027-02-06 – S/ 6,900 (Abierta)</td>
+</tr>
+<tr>
+<td>Evidencia de cierre</td>
+<td>Plan de cierre semanal GB6-PLN-CIE-01 aprobado por Rectorado e informe de estado semanal.<br>Informe de verificación de eficacia GB6-INF-EFI-01 firmado por el Oficial de Datos / OSI.</td>
+</tr>
+<tr>
+<td>Verificación de eficacia</td>
+<td>Indicador: Porcentaje de CAPAs vencidas cerradas y porcentaje de CAPAs 2024-2025 con eficacia verificada. · Meta: 100% de CAPAs vencidas cerradas y 100% de muestras verificadas sin reincidencia. · Método: Revisión semanal del tablero GB8-KPI-TAB-01 y auditoría de muestra documental en bitácora GB6-REG-CAPA-01. · Fecha: 30 días después del cierre</td>
+</tr>
+<tr>
+<td>Estado esperado del control</td>
+<td>C</td>
+</tr>
+<tr>
+<td>Referencias</td>
+<td>ISO/IEC 27701 5.2, 5.3, 6.2.1.1; 6.3.1.1 · Ley 29733 Art. 9, 28; Regl. (oficial de datos personales)</td>
+</tr>
+<tr>
+<td>Depende de</td>
+<td>Ninguna</td>
+</tr>
+<tr>
+<td>Presupuesto (paso 4)</td>
+<td>S/ 11,700</td>
+</tr>
+<tr>
+<td>Cambios al SGPI (paso 8)</td>
+<td>Procedimiento GB6-PRC-NC-01, Tablero de Control GB8-KPI-TAB-01, Plan de Tratamiento de Riesgos GB1-PTR-01.</td>
+</tr>
+</tbody>
+</table>
+<h3>CAPA-26-004-R02 – Tratamiento del riesgo del padrón de Camaná, renovación del SOC multisede y programa de auditoría 2027</h3>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Detalle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Brechas / controles</td>
+<td>H-01 · G7, S4</td>
+</tr>
+<tr>
+<td>Riesgo</td>
+<td>Alto</td>
+</tr>
+<tr>
+<td>Estado</td>
+<td>Abierta</td>
+</tr>
+<tr>
+<td>Semáforo RAG</td>
+<td>ÁMBAR – En curso dentro del plazo</td>
+</tr>
+<tr>
+<td>NC similares (paso 3)</td>
+<td>Revisadas CAPA-26-004-01, CAPA-26-004-02 e incidente INC-033/INC-013. Se identifica reincidencia respecto a la CAPA-25-001-02 por tratamiento incompleto de los riesgos de la Filial Camaná.</td>
+</tr>
+<tr>
+<td>Reincidencia de</td>
+<td>CAPA-25-001-02</td>
+</tr>
+<tr>
+<td>Causa raíz</td>
+<td>Gobierno: Ausencia de coordinación técnica entre la OTI y las filiales para la actualización oportuna de la matriz de riesgos multisede y la contratación centralizada de servicios SOC.</td>
+</tr>
+<tr>
+<td>Porqués</td>
+<td>1. ¿Por qué el riesgo RSK-2026-CAM-03 sigue sin tratamiento? Porque la OTI no actualizó la matriz de riesgos al integrar la Filial Camaná. 2. ¿Por qué no se actualizó la matriz de riesgos? Porque no se contemplaron las amenazas de fuga de datos en el traslado de padrones descentralizados. 3. ¿Por qué se repitió el incidente de exposición INC-013? Porque el monitoreo de eventos SOC para las filiales no estaba operando de manera continua. 4. ¿Por qué venció el servicio del SOC? Porque el trámite administrativo de renovación no se inició con la debida anticipación. 5. ¿Por qué no se anticipó la renovación? Porque el programa de supervisión del SGPI no evaluaba el ciclo de vida de los contratos de terceros de alcance multisede.</td>
+</tr>
+<tr>
+<td>Contención</td>
+<td>Bloqueo temporal de descargas de padrones de postulantes en formato no cifrado en los servidores de la Filial Camaná.</td>
+</tr>
+<tr>
+<td>Acciones</td>
+<td>Vincular el plan de tratamiento de riesgos del SGPI al riesgo RSK-2026-CAM-03 sobre el padrón de postulantes de la Filial Camaná, incorporando controles de cifrado y restricción de descarga. – Oficina de Tecnologías de Información – 2027-01-07 – S/ 5,400 (Abierta)<br>Gestionar y suscribir la renovación de la adenda del convenio SOC para el servicio de monitoreo de seguridad 24/7 con alcance multisede (Arequipa, Camaná y Majes). – Oficina de Tecnologías de Información – 2027-01-22 – S/ 96,000 (Abierta)<br>Actualizar el programa anual de auditoría interna 2027 integrando el enfoque multisede para la recertificación bajo la norma ISO/IEC 27701:2025. – OSI / DPO – 2027-02-06 – S/ 4,200 (Abierta)</td>
+</tr>
+<tr>
+<td>Evidencia de cierre</td>
+<td>Ficha de riesgo RSK-2026-CAM-03 actualizada y aprobada en la Matriz de Riesgos GB4-REG-RSK-01.<br>Contrato de servicio SOC suscrito y acta de conformidad de inicio de monitoreo 24/7 en las 3 sedes.<br>Programa de Auditoría Interna 2027 GB3-PRG-AUD-01 aprobado por el Comité de Privacidad.</td>
+</tr>
+<tr>
+<td>Verificación de eficacia</td>
+<td>Indicador: Porcentaje de riesgos de filiales con plan de tratamiento enlazado y nivel de cobertura del monitoreo SOC multisede. · Meta: 100% de riesgos tratados y 100% de eventos de seguridad de las 3 sedes monitoreados 24/7 por el SOC. · Método: Verificación en la matriz de riesgos GB4 y reportes mensuales de eventos incidentales generados por el SOC. · Fecha: 45 días después del cierre</td>
+</tr>
+<tr>
+<td>Estado esperado del control</td>
+<td>C</td>
+</tr>
+<tr>
+<td>Referencias</td>
+<td>ISO/IEC 27701 A.7.2.5; 6.8, 6.9.3.1, 6.9.4.1 · Ley 29733 Regl. (evaluación de impacto); Art. 16</td>
+</tr>
+<tr>
+<td>Depende de</td>
+<td>CAPA-26-004-R01</td>
+</tr>
+<tr>
+<td>Presupuesto (paso 4)</td>
+<td>S/ 105,600</td>
+</tr>
+<tr>
+<td>Cambios al SGPI (paso 8)</td>
+<td>Matriz de Riesgos GB4-REG-RSK-01, Programa de Auditoría GB3-PRG-AUD-01, Declaración de Aplicabilidad GB2-SOA-01.</td>
+</tr>
+</tbody>
+</table>
+<h3>CAPA-26-004-R03 – Eliminación de cuentas genéricas en Tesorería, bitácora de cesiones D.S. 016-2024-JUS y lecciones aprendidas</h3>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Detalle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Brechas / controles</td>
+<td>H-02 · R3, S1</td>
+</tr>
+<tr>
+<td>Riesgo</td>
+<td>Alto</td>
+</tr>
+<tr>
+<td>Estado</td>
+<td>En curso</td>
+</tr>
+<tr>
+<td>Semáforo RAG</td>
+<td>ÁMBAR – En curso dentro del plazo</td>
+</tr>
+<tr>
+<td>NC similares (paso 3)</td>
+<td>Revisadas CAPA-2022-002-04 y CAPA-26-004-06. Se confirmó reincidencia directa del hallazgo del 2022 debido a que el cierre anterior no verificó la eliminación técnica de usuarios en el Directorio Activo.</td>
+</tr>
+<tr>
+<td>Reincidencia de</td>
+<td>CAPA-2022-002-04</td>
+</tr>
+<tr>
+<td>Causa raíz</td>
+<td>Tecnología: La acción remediadora previa (CAPA-2022-002-04) confió en una medida administrativa (circular) sin realizar la reingeniería técnica de perfiles en el aplicativo legacy ni revocar el acceso técnico.</td>
+</tr>
+<tr>
+<td>Porqués</td>
+<td>1. ¿Por qué persisten las cuentas TES-GEN-01/02? Porque los cajeros de Tesorería continúan iniciando sesión con credenciales compartidas. 2. ¿Por qué comparten credenciales? Porque el aplicativo legacy no contaba con licencias ni módulos de autenticación individual por turno. 3. ¿Por qué no se modificó el aplicativo en 2022? Porque la CAPA-2022-002-04 solo contempló una circular prohibitiva emitida por Administración. 4. ¿Por qué no se verificó el cumplimiento técnico? Porque no se incluyó una prueba de penetración ni auditoría de directorio al verificar la eficacia. 5. ¿Por qué falló el gobierno del control? Porque la OTI y Tesorería no coordinaron el desarrollo informático requerido para la trazabilidad nominativa y cesión de datos.</td>
+</tr>
+<tr>
+<td>Contención</td>
+<td>Cambio inmediato de contraseñas de las cuentas TES-GEN-01/02 con supervisión presencial diaria de las operaciones de caja.</td>
+</tr>
+<tr>
+<td>Acciones</td>
+<td>Deshabilitar y eliminar del Active Directory y del aplicativo legacy las cuentas genéricas TES-GEN-01/02, creando cuentas nominativas e individuales para los cajeros de Tesorería. – Oficina de Tesorería – 2027-01-07 – S/ 7,200 (Cerrada)<br>Desarrollar e implementar el módulo automatizado de registro y bitácora de cesiones de datos personales en el aplicativo de Tesorería conforme al Reglamento D.S. 016-2024-JUS. – Oficina de Tecnologías de Información – 2027-02-06 – S/ 18,500 (Abierta)<br>Redactar y publicar el informe de lecciones aprendidas sobre eliminación de cuentas compartidas e identificación nominativa para el expediente de recertificación 2026. – OSI / DPO – 2027-02-21 – S/ 3,600 (Abierta)</td>
+</tr>
+<tr>
+<td>Evidencia de cierre</td>
+<td>Acta OTI-TES-2026-12-01: cuentas TES-GEN-01 y TES-GEN-02 deshabilitadas en el AD y en el sistema de Tesorería; 6 cuentas nominativas creadas con MFA. Adjunta captura de la consola y lista de usuarios.<br>Manual de usuario, código desplegado y reporte de auditoría del log automatizado de cesiones.<br>Informe de lecciones aprendidas GB6-INF-LEC-01 aprobado por el Oficial de Datos / OSI.</td>
+</tr>
+<tr>
+<td>Verificación de eficacia</td>
+<td>Indicador: Número de cuentas genéricas activas en Tesorería y porcentaje de cesiones registradas automáticamente. · Meta: 0 cuentas genéricas activas y 100% de cesiones registradas en la bitácora automatizada conforme al D.S. 016-2024-JUS. · Método: Auditoría del directorio activo e inspección del registro de auditoría de transacciones del sistema de Tesorería. · Fecha: 45 días después del cierre</td>
+</tr>
+<tr>
+<td>Estado esperado del control</td>
+<td>C</td>
+</tr>
+<tr>
+<td>Referencias</td>
+<td>ISO/IEC 27701 6.6.1.2, 6.6.2.1, 6.6.2.2; A.7.5.3, A.7.5.4 · Ley 29733 Art. 9, 16; Art. 18; Regl.</td>
+</tr>
+<tr>
+<td>Depende de</td>
+<td>CAPA-26-004-R01</td>
+</tr>
+<tr>
+<td>Presupuesto (paso 4)</td>
+<td>S/ 29,300</td>
+</tr>
+<tr>
+<td>Cambios al SGPI (paso 8)</td>
+<td>Política de Control de Acceso GB2-POL-ACC-01, Manual del Sistema de Tesorería, Registro de Actividades de Tratamiento GB2-RAT-01.</td>
+</tr>
+<tr>
+<td>Último dictamen</td>
+<td>Se ha aceptado la evidencia presentada para la Acción 6, que queda cerrada. El plan pasa a estado 'En curso' al mantener abiertas las acciones 7 y 8.</td>
+</tr>
+</tbody>
+</table>
+<h3>CAPA-26-004-R04 – Alimentación del tablero GB8 para filiales y segregación de funciones en el módulo de notas</h3>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Detalle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Brechas / controles</td>
+<td>H-04 · G1, S1</td>
+</tr>
+<tr>
+<td>Riesgo</td>
+<td>Alto</td>
+</tr>
+<tr>
+<td>Estado</td>
+<td>Abierta</td>
+</tr>
+<tr>
+<td>Semáforo RAG</td>
+<td>ÁMBAR – En curso dentro del plazo</td>
+</tr>
+<tr>
+<td>NC similares (paso 3)</td>
+<td>Revisadas CAPA-26-004-09 y CAPA-26-004-10 de la bitácora 2026. Se identificó la discontinuidad en el flujo de indicadores hacia GB8 acumulada desde julio de 2026.</td>
+</tr>
+<tr>
+<td>Reincidencia de</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Causa raíz</td>
+<td>Tecnología: Inexistencia de controles automatizados de segregación de funciones (SoD) en el desarrollo de software académico y desatención en el mantenimiento de las canalizaciones de datos (ETL) de filiales.</td>
+</tr>
+<tr>
+<td>Porqués</td>
+<td>1. ¿Por qué no alimentaban los indicadores de filiales al tablero GB8? Porque las tareas programadas de extracción de datos en los servidores de filiales fallaron en julio y no fueron monitoreadas. 2. ¿Por qué no se monitorearon las tareas programadas? Porque no había un responsable de monitoreo de telemetría de filiales asignado en OTI. 3. ¿Por qué un docente puede aprobar sus propias actas? Porque la regla de negocio del sistema académico no implementó la validación cruzada de firmas. 4. ¿Por qué no se implementó la validación cruzada? Porque los requerimientos de seguridad e ISO 27701 no fueron incluidos en la especificación del módulo informático. 5. ¿Por qué faltaron requerimientos de seguridad? Porque el proceso de ciclo de desarrollo de software en OTI no requiere la aprobación previa de Privacidad por Diseño.</td>
+</tr>
+<tr>
+<td>Contención</td>
+<td>Deshabilitar temporalmente el perfil de auto-aprobación de actas en el módulo de notas, requiriendo validación por el Director de Departamento Académico.</td>
+</tr>
+<tr>
+<td>Acciones</td>
+<td>Reconfigurar y automatizar los scripts de sincronización API para alimentaciones periódicas de métricas de privacidad de las filiales Camaná y Majes al tablero GB8-KPI-TAB-01. – Oficina de Tecnologías de Información – 2027-01-22 – S/ 14,200 (Abierta)<br>Modificar la matriz de permisos y roles del módulo de notas académicas impidiendo que un docente apruebe o cierre sus propias actas de evaluación (segregación de funciones SoD). – Oficina de Tecnologías de Información – 2027-02-06 – S/ 12,800 (Abierta)</td>
+</tr>
+<tr>
+<td>Evidencia de cierre</td>
+<td>Tablero GB8-KPI-TAB-01 actualizado con datos en línea de Arequipa, Camaná y Majes y reporte de ejecución de scripts.<br>Matriz de roles actualizada, informe de pruebas de control de acceso SoD y pase a producción del módulo de notas.</td>
+</tr>
+<tr>
+<td>Verificación de eficacia</td>
+<td>Indicador: Porcentaje de indicadores de filiales reportados en el tablero GB8 y número de conflictos SoD detectados en el módulo de notas. · Meta: 100% de indicadores de filiales alimentados mensualmente y 0 conflictos SoD en la aprobación de actas. · Método: Verificación directa del tablero GB8-KPI-TAB-01 y auditoría de matriz de privilegios en la base de datos del sistema académico. · Fecha: 60 días después del cierre</td>
+</tr>
+<tr>
+<td>Estado esperado del control</td>
+<td>C</td>
+</tr>
+<tr>
+<td>Referencias</td>
+<td>ISO/IEC 27701 6.6.1.2, 6.6.2.1, 6.6.2.2; 5.2, 5.3, 6.2.1.1 · Ley 29733 Art. 9, 16; Art. 9, 28</td>
+</tr>
+<tr>
+<td>Depende de</td>
+<td>CAPA-26-004-R01</td>
+</tr>
+<tr>
+<td>Presupuesto (paso 4)</td>
+<td>S/ 27,000</td>
+</tr>
+<tr>
+<td>Cambios al SGPI (paso 8)</td>
+<td>Matriz de Control de Acceso GB2-MAT-ACC-01, Tablero de Indicadores GB8-KPI-TAB-01, Procedimiento de Gestión de Cambios OTI-PRC-CHG-01.</td>
+</tr>
+</tbody>
+</table>
+<h3>CAPA-26-004-R05 – Enrolamiento MFA para VPN de docentes externos y capacitación en ISO/IEC 27701:2025</h3>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Detalle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Brechas / controles</td>
+<td>H-06 · G5, S1</td>
+</tr>
+<tr>
+<td>Riesgo</td>
+<td>Alto</td>
+</tr>
+<tr>
+<td>Estado</td>
+<td>Abierta</td>
+</tr>
+<tr>
+<td>Semáforo RAG</td>
+<td>ÁMBAR – En curso dentro del plazo</td>
+</tr>
+<tr>
+<td>NC similares (paso 3)</td>
+<td>Revisadas CAPA-26-004-13 y CAPA-26-004-14 en la bitácora GB6. La excepción de otorgamiento VPN a docentes internacionales no contempló enrolamiento remoto guiado.</td>
+</tr>
+<tr>
+<td>Reincidencia de</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Causa raíz</td>
+<td>Procedimiento: Inexistencia de una política de control de accesos externos que exija MFA obligatorio antes de habilitar túneles VPN internacionales y falta de capacitación del personal auditor en la norma 2025.</td>
+</tr>
+<tr>
+<td>Porqués</td>
+<td>1. ¿Por qué 12 docentes externos accedían sin MFA? Porque fueron dados de alta mediante una excepción temporal sin aplicar la directiva de MFA. 2. ¿Por qué no se aplicó la directiva de MFA? Porque la directiva solo estaba implementada para el personal administrativo interno de la sede central. 3. ¿Por qué no se incluyó a posgrado? Porque la coordinación de Posgrado gestionó las cuentas directamente con soporte OTI sin pasar por la validación del SGPI. 4. ¿Por qué OTI concedió el acceso sin validar SGPI? Porque no existía un flujo automatizado de mesa de ayuda que condicione la creación de VPN al enrolamiento MFA. 5. ¿Por me la auditoría interna no detectó la brecha antes? Porque el equipo de auditores no había recibido la capacitación sobre los nuevos controles ISO/IEC 27701:2025.</td>
+</tr>
+<tr>
+<td>Contención</td>
+<td>Revocación temporal inmediata de los accesos VPN a las 12 cuentas externas hasta su enrolamiento en MFA.</td>
+</tr>
+<tr>
+<td>Acciones</td>
+<td>Enrolar obligatoriamente en la plataforma MFA a los 12 docentes externos de posgrado que acceden por VPN y revocar cualquier acceso remoto no conforme. – Oficina de Tecnologías de Información – 2027-01-07 – S/ 6,400 (Abierta)<br>Impartir el taller de capacitación y actualización en la norma ISO/IEC 27701:2025 dirigido a 30 auditores internos del SGPI de la UNSA. – OSI / DPO – 2027-02-06 – S/ 15,000 (Abierta)</td>
+</tr>
+<tr>
+<td>Evidencia de cierre</td>
+<td>Reporte de autenticación de la plataforma VPN/MFA confirmando el enrolamiento del 100% de los docentes externos.<br>Acta de capacitación, lista de asistencia firmada y certificados del taller de ISO/IEC 27701:2025.</td>
+</tr>
+<tr>
+<td>Verificación de eficacia</td>
+<td>Indicador: Porcentaje de cuentas VPN externas con MFA habilitado y porcentaje de auditores internos capacitados en ISO/IEC 27701:2025. · Meta: 100% de cuentas VPN con MFA y 30 auditores internos capacitados y evaluados. · Método: Auditoría de logs de autenticación VPN y evaluación de conocimientos post-taller. · Fecha: 45 días después del cierre</td>
+</tr>
+<tr>
+<td>Estado esperado del control</td>
+<td>C</td>
+</tr>
+<tr>
+<td>Referencias</td>
+<td>ISO/IEC 27701 6.6.1.2, 6.6.2.1, 6.6.2.2; 6.4.2.2 · Ley 29733 Art. 9, 16</td>
+</tr>
+<tr>
+<td>Depende de</td>
+<td>CAPA-26-004-R01</td>
+</tr>
+<tr>
+<td>Presupuesto (paso 4)</td>
+<td>S/ 21,400</td>
+</tr>
+<tr>
+<td>Cambios al SGPI (paso 8)</td>
+<td>Procedimiento de Conexión Remota VPN GB2-PRC-VPN-01, Plan de Capacitación SGPI GB3-PLN-CAP-01.</td>
+</tr>
+</tbody>
+</table>
+<h3>CAPA-26-004-R06 – Módulo de portabilidad de datos en el portal ARCO-P y capacitación CAS Filial Majes</h3>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Detalle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Brechas / controles</td>
+<td>H-03 · D1</td>
+</tr>
+<tr>
+<td>Riesgo</td>
+<td>Medio</td>
+</tr>
+<tr>
+<td>Estado</td>
+<td>Abierta</td>
+</tr>
+<tr>
+<td>Semáforo RAG</td>
+<td>ÁMBAR – En curso dentro del plazo</td>
+</tr>
+<tr>
+<td>NC similares (paso 3)</td>
+<td>Revisadas CAPA-26-004-07 y AUD-2025-001/H-03. Se evidenció postergación sistemática de la tarea P-118 en el backlog del portal web.</td>
+</tr>
+<tr>
+<td>Reincidencia de</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Causa raíz</td>
+<td>Tecnología: Falta de priorización en el desarrollo del módulo de portabilidad de datos en formato interoperable estructurado y falta de inductivo en ARCO para personal nuevo CAS de filiales.</td>
+</tr>
+<tr>
+<td>Porqués</td>
+<td>1. ¿Por qué el portal ARCO-P solo atendía 4 de 5 derechos? Porque el desarrollo de la portabilidad se dejó pendiente en el backlog P-118. 2. ¿Por qué se dejó pendiente la portabilidad? Porque OTI priorizó la atención de solicitudes de rectificación y cancelación al considerarlas más frecuentes. 3. ¿Por qué no se definieron las especificaciones de la portabilidad? Porque no se contaba con un estándar de formato interoperable (JSON/XML) aprobado por la UNSA. 4. ¿Por qué el personal de Majes no guiaba a los usuarios sobre portabilidad? Porque no habían recibido la inducción en el procedimiento ARCO al ingresar por contrato CAS. 5. ¿Por qué no recibieron la inducción? Porque el plan de capacitación del SGPI no estaba sincronizado con las contrataciones de Recursos Humanos de las filiales.</td>
+</tr>
+<tr>
+<td>Contención</td>
+<td>Establecer un flujo manual provisorio atendido por la mesa de partes digital para solicitudes de portabilidad mientras concluye el software.</td>
+</tr>
+<tr>
+<td>Acciones</td>
+<td>Desarrollar y desplegar el módulo de descarga interoperable estructurada (JSON/XML) para el derecho de portabilidad en el portal ARCO-P web (resolviendo la tarea P-118). – Oficina de Tecnologías de Información – 2027-03-08 – S/ 16,500 (Abierta)<br>Dictar el taller de capacitación en atención de derechos ARCO y gestión de privacidad para las 52 personas del personal CAS nuevo de la Filial Majes. – OSI / DPO – 2027-04-07 – S/ 8,200 (Abierta)</td>
+</tr>
+<tr>
+<td>Evidencia de cierre</td>
+<td>Portal ARCO-P v2.4 en producción con opción de descarga de portabilidad activa e informe de pruebas funcionales.<br>Registro de asistencia, material didáctico y evaluaciones aprobadas del personal CAS de la Filial Majes.</td>
+</tr>
+<tr>
+<td>Verificación de eficacia</td>
+<td>Indicador: Porcentaje de derechos ARCO soportados en la plataforma web (meta 5/5) y porcentaje de personal CAS de Majes capacitado. · Meta: 100% de los 5 derechos ARCO disponibles en línea y 100% de los 52 colaboradores CAS capacitados. · Método: Pruebas de solicitud de portabilidad de datos en el portal ARCO-P y registro de notas de la inducción CAS. · Fecha: 60 días después del cierre</td>
+</tr>
+<tr>
+<td>Estado esperado del control</td>
+<td>C</td>
+</tr>
+<tr>
+<td>Referencias</td>
+<td>ISO/IEC 27701 A.7.3.1, A.7.3.6, A.7.3.8, A.7.3.9 · Ley 29733 Art. 19–22, 24; Regl.</td>
+</tr>
+<tr>
+<td>Depende de</td>
+<td>CAPA-26-004-R01</td>
+</tr>
+<tr>
+<td>Presupuesto (paso 4)</td>
+<td>S/ 24,700</td>
+</tr>
+<tr>
+<td>Cambios al SGPI (paso 8)</td>
+<td>Procedimiento de Atención de Derechos ARCO GB2-PRC-ARC-01, Manual del Portal ARCO-P.</td>
+</tr>
+</tbody>
+</table>
+<h3>CAPA-26-004-R07 – Reactivación de la mejora continua CI-2024-11 (MDM/BitLocker en filiales) e informe de seguimiento multisede</h3>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Detalle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Brechas / controles</td>
+<td>H-05 · S2</td>
+</tr>
+<tr>
+<td>Riesgo</td>
+<td>Medio</td>
+</tr>
+<tr>
+<td>Estado</td>
+<td>Abierta</td>
+</tr>
+<tr>
+<td>Semáforo RAG</td>
+<td>ÁMBAR – En curso dentro del plazo</td>
+</tr>
+<tr>
+<td>NC similares (paso 3)</td>
+<td>Revisadas CAPA-26-004-11, CAPA-26-004-12 y CAPA-25-001-02. Se constató la paralización de la mejora continua CI-2024-11 por falta de renovación de licencias desde junio de 2026.</td>
+</tr>
+<tr>
+<td>Reincidencia de</td>
+<td>CAPA-25-001-02</td>
+</tr>
+<tr>
+<td>Causa raíz</td>
+<td>Gobierno: Desatención en la renovación del licenciamiento de la plataforma MDM y falta de control administrativo central sobre los activos tecnológicos asignados a las sedes de Camaná y Majes.</td>
+</tr>
+<tr>
+<td>Porqués</td>
+<td>1. ¿Por qué se paralizó la mejora CI-2024-11? Porque las licencias del software MDM expiraron en junio de 2026. 2. ¿Por qué expiraron sin renovación? Porque la Filial Camaná no contaba con una partida de renovación recurrente en su presupuesto anual. 3. ¿Por qué no se centralizó la partida en OTI? Porque los activos de las filiales se registraron como gasto independiente sin mantenimiento de licencias. 4. ¿Por qué no se detectó la falta de cifrado a tiempo? Porque el tablero de seguimiento no consolidaba el estado de protección de endpoints de filiales. 5. ¿Por qué el tablero no consolidaba endpoints? Porque la gestión de la mejora continua no contaba con enlaces de cumplimiento coordinados por la OSI.</td>
+</tr>
+<tr>
+<td>Contención</td>
+<td>Verificación manual y cifrado directo por BitLocker local en las laptops de filiales que almacenan o procesan datos personales sensibles.</td>
+</tr>
+<tr>
+<td>Acciones</td>
+<td>Renovar las licencias de la plataforma MDM e implementar el enrolamiento con cifrado BitLocker en las 120 laptops asignadas a las filiales de Camaná y Majes. – Filial Camaná – 2027-03-08 – S/ 31,200 (Abierta)<br>Elaborar y publicar el reporte consolidado de seguimiento multisede del SGPI con semáforo RAG por sede y por control ISO 27701. – OSI / DPO – 2027-04-07 – S/ 4,500 (Abierta)</td>
+</tr>
+<tr>
+<td>Evidencia de cierre</td>
+<td>Consola MDM con reporte de 120 laptops administradas, cifradas con BitLocker y con directivas de seguridad activas.<br>Informe de seguimiento multisede GB8-INF-SGM-01 publicado en el portal interno de la UNSA.</td>
+</tr>
+<tr>
+<td>Verificación de eficacia</td>
+<td>Indicador: Porcentaje de laptops de filiales gestionadas mediante MDM con cifrado activo y emisión periódica del reporte multisede. · Meta: 100% de las 120 laptops cifradas y administradas centralmente por MDM. · Método: Auditoría remota de la consola MDM e inspección de reportes de cumplimiento por sede. · Fecha: 60 días después del cierre</td>
+</tr>
+<tr>
+<td>Estado esperado del control</td>
+<td>C</td>
+</tr>
+<tr>
+<td>Referencias</td>
+<td>ISO/IEC 27701 6.7.1.1, A.7.4.9 · Ley 29733 Art. 16</td>
+</tr>
+<tr>
+<td>Depende de</td>
+<td>CAPA-26-004-R01</td>
+</tr>
+<tr>
+<td>Presupuesto (paso 4)</td>
+<td>S/ 35,700</td>
+</tr>
+<tr>
+<td>Cambios al SGPI (paso 8)</td>
+<td>Plan de Mejora Continua GB5-PLN-MJC-01, Registro de Equipos Móviles GB2-REG-EQP-01.</td>
+</tr>
+</tbody>
+</table>
+<h3>CAPA-26-004-R08 – Cifrado de blobs de vouchers en Tesorería e integración del repositorio documental multisede</h3>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Detalle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Brechas / controles</td>
+<td>H-07 · S2</td>
+</tr>
+<tr>
+<td>Riesgo</td>
+<td>Medio</td>
+</tr>
+<tr>
+<td>Estado</td>
+<td>Abierta</td>
+</tr>
+<tr>
+<td>Semáforo RAG</td>
+<td>ÁMBAR – En curso dentro del plazo</td>
+</tr>
+<tr>
+<td>NC similares (paso 3)</td>
+<td>Revisadas CAPA-26-004-15 y CAPA-26-004-16. Se identificó el alcance parcial de la fase de cifrado 2024 en la base de datos legacy de Tesorería.</td>
+</tr>
+<tr>
+<td>Reincidencia de</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Causa raíz</td>
+<td>Tecnología: La fase inicial de cifrado de la base de datos de Tesorería (2024) omitió los campos de almacenamiento binario (blobs) por limitaciones de rendimiento sin programar una segunda etapa técnica.</td>
+</tr>
+<tr>
+<td>Porqués</td>
+<td>1. ¿Por qué no se cifraron los blobs de vouchers escaneados? Porque el script de cifrado ejecutado en 2024 solo abarcó campos alfanuméricos e índices. 2. ¿Por qué no se abarcó el volumen binario? Porque la herramienta utilizada generaba alta latencia al procesar archivos adjuntos de gran tamaño. 3. ¿Por qué no se adquirió un módulo especializado de cifrado de blobs? Porque el proyecto se dio por concluido preliminarmente tras cifrar los índices. 4. ¿Por qué se dio por concluido? Porque la verificación de cierre no exigió una prueba de inspección de datos binarios en disco. 5. ¿Por qué falló la verificación de cierre? Porque el procedimiento SGPI de validación criptográfica no contemplaba un checklist específico para objetos BLOB.</td>
+</tr>
+<tr>
+<td>Contención</td>
+<td>Restringir los permisos de lectura a la carpeta física de blobs escaneados exclusivamente al servidor de aplicaciones de Tesorería.</td>
+</tr>
+<tr>
+<td>Acciones</td>
+<td>Implementar la extensión de la solución de cifrado AES-256 para los archivos adjuntos binarios (blobs de 1,1 GB) de vouchers escaneados en la base de datos legacy de Tesorería. – Oficina de Tesorería – 2027-03-08 – S/ 23,400 (Abierta)<br>Desplegar el repositorio documental digital seguro e integrar las evidencias de cumplimiento de las filiales de Camaná y Majes con firma digital del enlace respectivo. – OSI / DPO – 2027-04-07 – S/ 6,800 (Abierta)</td>
+</tr>
+<tr>
+<td>Evidencia de cierre</td>
+<td>Reporte técnico de verificación de cifrado de blobs en almacenamiento de Tesorería y acta de pruebas de recuperabilidad.<br>Repositorio de evidencias activo con estructura multisede e informes de auditoría firmados digitalmente.</td>
+</tr>
+<tr>
+<td>Verificación de eficacia</td>
+<td>Indicador: Porcentaje de volumen de blobs de vouchers escaneados cifrados y nivel de integración del repositorio documental de filiales. · Meta: 100% de los 1,1 GB de blobs cifrados en reposo y 100% de filiales integradas al repositorio seguro. · Método: Inspección criptográfica de los archivos almacenados en el servidor de Tesorería e inspección del repositorio digital multisede. · Fecha: 60 días después del cierre</td>
+</tr>
+<tr>
+<td>Estado esperado del control</td>
+<td>C</td>
+</tr>
+<tr>
+<td>Referencias</td>
+<td>ISO/IEC 27701 6.7.1.1, A.7.4.9 · Ley 29733 Art. 16</td>
+</tr>
+<tr>
+<td>Depende de</td>
+<td>CAPA-26-004-R03</td>
+</tr>
+<tr>
+<td>Presupuesto (paso 4)</td>
+<td>S/ 30,200</td>
+</tr>
+<tr>
+<td>Cambios al SGPI (paso 8)</td>
+<td>Política de Cifrado y Criptografía GB2-POL-CRY-01, Manual de Arquitectura de Datos de Tesorería.</td>
+</tr>
+</tbody>
+</table>
+<h2>4. Acciones de verificación (controles SE)</h2>
+<table>
+<thead>
+<tr>
+<th>Brechas</th>
+<th>Evidencia a recopilar</th>
+<th>Responsable</th>
+<th>Fecha</th>
+<th>Estado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2>5. Tablero de seguimiento</h2>
+<table>
+<thead>
+<tr>
+<th>Indicador</th>
+<th>Valor actual</th>
+<th>Meta</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Avance del plan</td>
+<td>0 %</td>
+<td>100 % al vencer el último plazo</td>
+</tr>
+<tr>
+<td>Eficacia</td>
+<td>—</td>
+<td>≥ 90 %</td>
+</tr>
+<tr>
+<td>Vencidas</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Contención a tiempo</td>
+<td>12 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Reincidencia</td>
+<td>3 (CAPA-26-004-R02 ← CAPA-25-001-02, CAPA-26-004-R03 ← CAPA-2022-002-04, CAPA-26-004-R07 ← CAPA-25-001-02)</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Semáforo ROJO</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Escaladas a Rectorado</td>
+<td>0 · pendientes de escalar: 0</td>
+<td>Todo ROJO escalado</td>
+</tr>
+<tr>
+<td>Presupuesto comprometido</td>
+<td>S/ 285,600</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h2>6. Limitaciones y supuestos</h2>
+<ul>
+<li>Las causas raíz fueron planteadas por un agente de IA a partir del informe; confirmarlas es la primera acción de cada plan.</li>
+<li>Los dictámenes de cierre y eficacia del agente verificador dependen de la evidencia registrada por los responsables y deben ser revisados por el oficial de datos personales.</li>
+<li>Los plazos legales deben verificarse en el Reglamento D.S. 016-2024-JUS vigente.</li>
+</ul></article>
+
+</main>
+<footer>Propuesta técnica orientativa; no constituye asesoría legal vinculante.</footer>
+</body>
+</html>
