@@ -124,6 +124,15 @@ docker compose logs -f web
    docker compose exec db pg_dump -U pims pims > respaldo-$(date +%F).sql
    ```
 7. Actualizar a una nueva versión: `git pull && docker compose up -d --build`
+8. Llevar los datos de desarrollo al servidor. La SQLite local (`pims-dev.db`) no va en git; contiene los 6 ciclos
+   UNSA, entre ellos el #1 planificado con Gemini. Para copiarla a la PostgreSQL del servidor, sin usar el LLM:
+   ```bash
+   scp pims-dev.db usuario@vps:~/PIMS/agente-pims/            # desde su PC
+   docker compose cp pims-dev.db web:/tmp/pims-dev.db           # en el VPS
+   docker compose exec web python scripts/migrar_bd.py --origen sqlite:////tmp/pims-dev.db
+   ```
+   Si el servidor ya tiene ciclos, el script se niega a sobrescribirlos. Para vaciar la base del servidor y copiar,
+   agregue `--reemplazar` después de hacer el respaldo del paso 6.
 
 
 ## Uso

@@ -11,6 +11,7 @@ RUN pip install -r requirements.txt
 
 COPY app ./app
 COPY skills ./skills
+COPY scripts ./scripts
 COPY wsgi.py .
 
 # Usuario sin privilegios (mínimo privilegio)
