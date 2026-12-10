@@ -25,6 +25,9 @@ Caso de trabajo: **Universidad Nacional de San Agustín de Arequipa (UNSA)**, co
   `test_mcp_offline.py` (servidor MCP `mcp_gb6.py`, opcional: `requirements-mcp.txt`).
 - Scripts y servidor MCP crean la app con `create_app(marcar_huerfanas=False)`: solo el arranque del servidor web
   marca como interrumpidos los flujos en curso.
+- Poblar ciclos de ejemplo sin cuota: `python scripts/poblar_ciclos.py` lee `../para_poblar/` (exportes PIMS) y crea
+  5 ciclos (AUD-2023-001 … AUD-2025-001 + incidentes GB4) con planes redactados por Claude que pasan por las
+  herramientas y validadores reales; es idempotente. No importa AUD-2026-013 (= AUD-2026-004, ciclo #1).
 - Corrida real UNSA (gasta cuota): `python scripts/corrida_unsa.py` → salidas en `scripts/salidas_remedia/`
   (luego `preparar_docs_para_modelo.py` las mete en la carpeta 7 del zip).
 - Docker: `docker compose up -d --build` (monta `../docs/docs_para_modelo` en solo lectura).

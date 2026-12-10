@@ -41,6 +41,12 @@ Un validador revisa que toda brecha tenga plan y, si falta algo, se lo devuelve 
   `claude mcp add remedia-gb6 -- .venv\Scripts\python.exe mcp_gb6.py`. No usa el LLM: solo datos y reglas.
 - **Corrida real** (gasta cuota del LLM del `.env`): `python scripts/corrida_unsa.py` planifica AUD-2026-004, registra
   un seguimiento, revisa el semáforo y deja el plan y el escalamiento en `scripts/salidas_remedia/`.
+- **Poblar más ciclos sin gastar cuota**: `python scripts/poblar_ciclos.py` toma los exportes de `../para_poblar/`
+  (auditorías, incidentes y procesos del sistema PIMS) y crea 5 ciclos históricos de la UNSA: AUD-2023-001,
+  AUD-2024-001, AUD-2024-002, AUD-2025-001 y los incidentes GB4 con datos personales. Son 20 planes con seguimientos
+  y dictámenes. Los planes los redactó Claude en desarrollo, pero se registran con las herramientas del planificador
+  y del verificador, así que el código valida cada uno igual que con Gemini. Si un ciclo ya existe, no se vuelve a
+  crear. AUD-2026-013 no se importa porque repite los hallazgos de AUD-2026-004, que es el ciclo #1.
 - **Chat Consultor CAPA** (`/chat`): preguntas libres sobre no conformidades, CAPAs, causa raíz, eficacia y
   escalamiento. Responde con base en `../docs/docs_para_modelo` (28 documentos y registros sintéticos de la UNSA) y,
   si se vincula un ciclo, en los planes vivos de Remedia. Cita el código de cada documento, muestra las herramientas

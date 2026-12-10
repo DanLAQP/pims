@@ -25,6 +25,9 @@ Toda la información es **sintética** (caso académico del Macro Grupo B). No c
 | 5_Exportes_del_sistema_PIMS | audits_20261207_213637.xlsx | Exporte de auditorías y hallazgos (checklist, plan de acción, avance). |
 | 5_Exportes_del_sistema_PIMS | incidents_20261207_213654.xlsx | Exporte de incidentes (fases de contención, análisis y resolución). |
 | 5_Exportes_del_sistema_PIMS | risk_evaluations_20261207_213600.xlsx | Exporte de evaluación y tratamiento de riesgos. |
+| 5_Exportes_del_sistema_PIMS | audits_20261210_013447.xlsx | Exporte de auditorías 2019–2026 (AUD-2026-004 a 013): origen de los ciclos poblados. |
+| 5_Exportes_del_sistema_PIMS | incidents_20261210_013521.xlsx | Exporte de incidentes GB4 2019–2026 (INC-001 a INC-035) con acciones por fase. |
+| 5_Exportes_del_sistema_PIMS | process_20261210_013626.xlsx | Exporte de procesos GB5 (código, área, responsable y objetivo de cada proceso). |
 | 6_Skill_y_criterios_del_agente | SKILL.md | Skill acciones-correctivas: reglas y criterios del agente. |
 | 6_Skill_y_criterios_del_agente | criterios-acciones.md | Skill acciones-correctivas: reglas y criterios del agente. |
 | 6_Skill_y_criterios_del_agente | plan-acciones.md | Skill acciones-correctivas: reglas y criterios del agente. |

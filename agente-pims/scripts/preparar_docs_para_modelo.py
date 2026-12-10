@@ -66,6 +66,12 @@ EXPORTES_SEL = {
     "incidents_20261207_213654.xlsx": "Exporte de incidentes (fases de contención, análisis y resolución).",
     "risk_evaluations_20261207_213600.xlsx": "Exporte de evaluación y tratamiento de riesgos.",
 }
+PARA_POBLAR = RAIZ / "para_poblar"
+PARA_POBLAR_SEL = {
+    "audits_*.xlsx": "Exporte de auditorías 2019–2026 (AUD-2026-004 a 013): origen de los ciclos poblados.",
+    "incidents_*.xlsx": "Exporte de incidentes GB4 2019–2026 (INC-001 a INC-035) con acciones por fase.",
+    "process_*.xlsx": "Exporte de procesos GB5 (código, área, responsable y objetivo de cada proceso).",
+}
 
 AZUL = RGBColor(0x1F, 0x3A, 0x5F)
 HOY = date(2026, 12, 8)
@@ -422,17 +428,28 @@ def docx_a_texto(ruta: Path) -> str:
     return limpiar("\n".join(partes))
 
 
+# Columnas que nunca entran a la base del chat: datos del representante y contactos (regla de privacidad del proyecto)
+COLUMNAS_PRIVADAS = {"Documento del representante", "Caducidad del documento", "Nombres", "Apellido paterno",
+                     "Apellido materno", "Cargo", "Celular", "Correo del representante", "Teléfono de la entidad",
+                     "Anexo", "Contacto DPO (correo)", "Contacto DPO (teléfono)"}
+PATRON_CORREO = re.compile(r"\s*<[^>]*@[^>]*>|\S+@\S+")
+
+
 def xlsx_a_texto(ruta: Path, max_filas=400) -> str:
     wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
     partes = []
     for ws in wb.worksheets:
         partes.append(f"## Hoja: {ws.title}")
-        vistos = set()
+        vistos, omitir = set(), set()
         for i, r in enumerate(ws.iter_rows(values_only=True)):
             if i >= max_filas:
                 partes.append("…(filas truncadas)")
                 break
-            celdas = [str(c).strip() for c in r if c is not None and str(c).strip()]
+            if not omitir and any(str(c).strip() in COLUMNAS_PRIVADAS for c in r if c is not None):
+                omitir = {j for j, c in enumerate(r) if c is not None and str(c).strip() in COLUMNAS_PRIVADAS}
+            celdas = [PATRON_CORREO.sub("", str(c)).strip() for j, c in enumerate(r)
+                      if j not in omitir and c is not None and str(c).strip()]
+            celdas = [c for c in celdas if c]
             linea = " | ".join(celdas)
             if linea and linea not in vistos:
                 vistos.add(linea)
@@ -464,6 +481,10 @@ def main():
     for nombre, uso in EXPORTES_SEL.items():
         shutil.copy2(EXPORTES / nombre, DESTINO / CARPETAS["5"] / nombre)
         indice.append((CARPETAS["5"], nombre, uso))
+    for patron, uso in PARA_POBLAR_SEL.items():  # exportes más recientes del PIMS (los que pueblan los ciclos)
+        for ruta in sorted(PARA_POBLAR.glob(patron))[-1:]:
+            shutil.copy2(ruta, DESTINO / CARPETAS["5"] / ruta.name)
+            indice.append((CARPETAS["5"], ruta.name, uso))
     for rel in ["SKILL.md", "referencias/criterios-acciones.md", "plantillas/plan-acciones.md"]:
         dst = DESTINO / CARPETAS["6"] / Path(rel).name
         shutil.copy2(SKILL / rel, dst)
